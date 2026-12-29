@@ -3,19 +3,9 @@ name: macOS CI & Release
 on:
   push:
     branches: [main]
-    paths-ignore:
-      - "README*.md"
-      - "llms.txt"
-      - "docs/**"
-      - "windows/**"
     tags: ["v*"]
   pull_request:
     branches: [main]
-    paths-ignore:
-      - "README*.md"
-      - "llms.txt"
-      - "docs/**"
-      - "windows/**"
 
 concurrency:
   group: macos-ci-${{ github.ref }}

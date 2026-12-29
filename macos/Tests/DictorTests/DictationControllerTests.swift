@@ -43,6 +43,7 @@ private final class MockASR: ASRProviding, @unchecked Sendable {
     private let lock = NSLock()
     var resultText = "Привет."
     var firstFinishGate: AsyncGate?
+    var firstFinishDoneGate: AsyncGate?
     var pushedSampleCount = 0
     var cancelCount = 0
     private var finishCallCount = 0
@@ -58,13 +59,14 @@ private final class MockASR: ASRProviding, @unchecked Sendable {
         }
     }
     func finishSession(sessionID: UUID) async -> String {
-        let gateToWait: AsyncGate? = lock.withLock {
+        let (gateToWait, doneGate): (AsyncGate?, AsyncGate?) = lock.withLock {
             finishCallCount += 1
-            return finishCallCount == 1 ? firstFinishGate : nil
+            return finishCallCount == 1 ? (firstFinishGate, firstFinishDoneGate) : (nil, nil)
         }
         if let gateToWait {
             await gateToWait.wait()
         }
+        defer { doneGate?.open() }
         return lock.withLock {
             guard activeID == sessionID else { return "" }
             activeID = nil
@@ -222,8 +224,10 @@ func dictationControllerTests() -> [TestCase] {
         },
         TestCase(name: "DictationControllerTests.secondSessionSurvivesStaleFinishFromCancelledFirstSession") {
             let gate = AsyncGate()
+            let doneGate = AsyncGate()
             let asr = MockASR()
             asr.firstFinishGate = gate
+            asr.firstFinishDoneGate = doneGate
             asr.resultText = "новая фраза"
             let audio = MockAudio()
             let hotkey = MockHotkey()
@@ -267,9 +271,9 @@ func dictationControllerTests() -> [TestCase] {
                 return false
             }
 
-            // Release Session 1's stale finish now — must NOT clobber Session 2
+            // Release Session 1's stale finish now — wait deterministically until it exits
             gate.open()
-            try await Task.sleep(nanoseconds: 30_000_000)
+            await doneGate.wait()
 
             timeBox.set(31.5)
             hotkey.onEnd?()
