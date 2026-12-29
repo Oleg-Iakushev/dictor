@@ -1,0 +1,36 @@
+[
+  {
+    "name": "normal_russian_sentence",
+    "words": [
+      {"text": "Привет,", "start": 0.1, "end": 0.4},
+      {"text": "как", "start": 0.4, "end": 0.6},
+      {"text": "дела?", "start": 0.6, "end": 0.9}
+    ],
+    "expected": "Привет, как дела?"
+  },
+  {
+    "name": "paragraph_break_with_join",
+    "words": [
+      {"text": "Привет.", "start": 0.1, "end": 0.4},
+      {"text": "\n\n", "start": 0.4, "end": 0.4, "join": true},
+      {"text": "Новый", "start": 0.5, "end": 0.8},
+      {"text": "абзац.", "start": 0.8, "end": 1.1}
+    ],
+    "expected": "Привет.\n\nНовый абзац."
+  },
+  {
+    "name": "empty_and_whitespace",
+    "words": [
+      {"text": "   ", "start": 0.0, "end": 0.1}
+    ],
+    "expected": ""
+  },
+  {
+    "name": "english_sentence",
+    "words": [
+      {"text": "Hello,", "start": 0.1, "end": 0.3},
+      {"text": "world!", "start": 0.3, "end": 0.6}
+    ],
+    "expected": "Hello, world!"
+  }
+]

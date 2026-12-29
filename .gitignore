@@ -1,0 +1,10 @@
+.DS_Store
+.superpowers/
+macos/.build/
+macos/.swiftpm/
+macos/build/
+macos/Vendor/tinyasr-src/
+macos/Vendor/libtinyasr.a
+windows/target/
+*.dmg
+*.zip

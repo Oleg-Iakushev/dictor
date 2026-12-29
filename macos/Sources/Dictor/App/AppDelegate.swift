@@ -1,0 +1,123 @@
+import AppKit
+import DictorCore
+
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    private static let muteKey = "muteWhileRecording"
+    private static let languageKey = "dictorLanguage"
+    private static let triggerKey = "hotkeyTrigger"
+
+    private let controller = DictationController()
+    private var menuBar: MenuBarController?
+    private var hud: RecordingHUD?
+    private var onboarding: OnboardingWindowController?
+    private var permissionTimer: Timer?
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        let defaults = UserDefaults.standard
+        let muteEnabled = defaults.object(forKey: Self.muteKey) as? Bool ?? true
+        let language = defaults.string(forKey: Self.languageKey).flatMap(DictorLanguage.init) ?? .ru
+        let trigger = defaults.string(forKey: Self.triggerKey).flatMap(HotkeyTrigger.init) ?? .rightCommand
+
+        controller.muteWhileRecording = muteEnabled
+        controller.language = language
+        controller.hotkeyTrigger = trigger
+
+        let hud = RecordingHUD()
+        self.hud = hud
+
+        let onboarding = OnboardingWindowController()
+        self.onboarding = onboarding
+
+        let menuBar = MenuBarController(
+            language: language,
+            trigger: trigger,
+            muteWhileRecording: muteEnabled,
+            onOpenOnboarding: { [weak self] in
+                self?.refreshPermissionsUI(showOnboardingIfMissing: true)
+            },
+            onReload: { [weak self] in self?.controller.reloadModels() },
+            onSelectLanguage: { [weak self] lang in
+                UserDefaults.standard.set(lang.rawValue, forKey: Self.languageKey)
+                self?.controller.language = lang
+                self?.refreshPermissionsUI(showOnboardingIfMissing: false)
+            },
+            onSelectTrigger: { [weak self] newTrigger in
+                UserDefaults.standard.set(newTrigger.rawValue, forKey: Self.triggerKey)
+                self?.controller.hotkeyTrigger = newTrigger
+                self?.refreshPermissionsUI(showOnboardingIfMissing: false)
+            },
+            onToggleMuteWhileRecording: { [weak self] enabled in
+                UserDefaults.standard.set(enabled, forKey: Self.muteKey)
+                self?.controller.muteWhileRecording = enabled
+            },
+            onQuit: { NSApplication.shared.terminate(nil) }
+        )
+        self.menuBar = menuBar
+
+        controller.onStateChange = { [weak self] state in
+            guard let self else { return }
+            self.hud?.update(state: state, language: self.controller.language)
+            self.refreshPermissionsUI(showOnboardingIfMissing: false)
+        }
+        controller.onAudioLevel = { [weak self] level in
+            self?.hud?.updateLevel(level)
+        }
+
+        if Permissions.microphoneStatus() == .notDetermined {
+            Task { @MainActor [weak self] in
+                _ = await Permissions.requestMicrophone()
+                self?.refreshPermissionsUI(showOnboardingIfMissing: false)
+            }
+        }
+
+        let hasAX = Permissions.isAccessibilityTrusted(prompt: true)
+        let hasMic = Permissions.microphoneStatus() == .authorized
+        controller.start()
+        refreshPermissionsUI(showOnboardingIfMissing: !hasAX || !hasMic)
+
+        if !hasAX || !controller.hotkeyActive || !hasMic {
+            startPermissionPolling()
+        }
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        permissionTimer?.invalidate()
+        permissionTimer = nil
+        controller.stop()
+    }
+
+    private func refreshPermissionsUI(showOnboardingIfMissing: Bool) {
+        let hasAX = Permissions.isAccessibilityTrusted(prompt: false)
+        let hasMic = Permissions.microphoneStatus() == .authorized
+        menuBar?.update(
+            state: controller.state,
+            language: controller.language,
+            trigger: controller.hotkeyTrigger,
+            hasAccessibility: hasAX,
+            hasMicrophone: hasMic
+        )
+        onboarding?.update(hasMicrophone: hasMic, hasAccessibility: hasAX)
+        if showOnboardingIfMissing && (!hasAX || !hasMic) {
+            onboarding?.show()
+        }
+    }
+
+    private func startPermissionPolling() {
+        permissionTimer?.invalidate()
+        permissionTimer = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: true) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                let hasAX = Permissions.isAccessibilityTrusted(prompt: false)
+                if hasAX && !self.controller.hotkeyActive {
+                    _ = self.controller.startHotkeyMonitor()
+                }
+                self.refreshPermissionsUI(showOnboardingIfMissing: false)
+                if hasAX && self.controller.hotkeyActive && Permissions.microphoneStatus() == .authorized {
+                    self.permissionTimer?.invalidate()
+                    self.permissionTimer = nil
+                }
+            }
+        }
+    }
+}

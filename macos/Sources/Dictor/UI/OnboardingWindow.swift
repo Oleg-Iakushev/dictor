@@ -1,0 +1,118 @@
+import AppKit
+import DictorCore
+
+@MainActor
+final class OnboardingWindowController {
+    static let repoURL = URL(string: "https://github.com/Oleg-Iakushev/dictor")!
+
+    private let window: NSWindow
+    private let micStatusLabel: NSTextField
+    private let micButton: NSButton
+    private let axStatusLabel: NSTextField
+    private let axButton: NSButton
+    private let footerLabel: NSTextField
+
+    init() {
+        window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 420, height: 248),
+            styleMask: [.titled, .closable],
+            backing: .buffered,
+            defer: false
+        )
+        window.title = "Настройка Dictor"
+        window.isReleasedWhenClosed = false
+        window.center()
+
+        let content = NSView(frame: window.contentView!.bounds)
+        window.contentView = content
+
+        let title = NSTextField(labelWithString: "Два шага для старта Dictor")
+        title.font = .systemFont(ofSize: 16, weight: .semibold)
+        title.frame = NSRect(x: 24, y: 198, width: 372, height: 24)
+        content.addSubview(title)
+
+        let subtitle = NSTextField(labelWithString: "100% локально на твоём Mac. Разрешения нужны только для записи голоса и вставки текста.")
+        subtitle.font = .systemFont(ofSize: 12)
+        subtitle.textColor = .secondaryLabelColor
+        subtitle.maximumNumberOfLines = 2
+        subtitle.lineBreakMode = .byWordWrapping
+        subtitle.frame = NSRect(x: 24, y: 160, width: 372, height: 34)
+        content.addSubview(subtitle)
+
+        micStatusLabel = NSTextField(labelWithString: "⏳  1. Доступ к микрофону")
+        micStatusLabel.font = .systemFont(ofSize: 13, weight: .medium)
+        micStatusLabel.frame = NSRect(x: 24, y: 120, width: 240, height: 22)
+        content.addSubview(micStatusLabel)
+
+        micButton = NSButton(title: "Открыть", target: nil, action: nil)
+        micButton.bezelStyle = .rounded
+        micButton.frame = NSRect(x: 292, y: 115, width: 104, height: 28)
+        content.addSubview(micButton)
+
+        axStatusLabel = NSTextField(labelWithString: "⏳  2. Универсальный доступ")
+        axStatusLabel.font = .systemFont(ofSize: 13, weight: .medium)
+        axStatusLabel.frame = NSRect(x: 24, y: 78, width: 240, height: 22)
+        content.addSubview(axStatusLabel)
+
+        axButton = NSButton(title: "Открыть", target: nil, action: nil)
+        axButton.bezelStyle = .rounded
+        axButton.frame = NSRect(x: 292, y: 73, width: 104, height: 28)
+        content.addSubview(axButton)
+
+        footerLabel = NSTextField(labelWithString: "Окно закроется само, как только оба доступа будут выданы.")
+        footerLabel.font = .systemFont(ofSize: 11)
+        footerLabel.textColor = .secondaryLabelColor
+        footerLabel.frame = NSRect(x: 24, y: 40, width: 372, height: 18)
+        content.addSubview(footerLabel)
+
+        let starButton = NSButton(title: "⭐ Поддержать проект звездой на GitHub", target: nil, action: nil)
+        starButton.isBordered = false
+        starButton.font = .systemFont(ofSize: 11, weight: .medium)
+        starButton.contentTintColor = .linkColor
+        starButton.frame = NSRect(x: 24, y: 12, width: 260, height: 20)
+        starButton.alignment = .left
+        content.addSubview(starButton)
+
+        micButton.target = self
+        micButton.action = #selector(openMic)
+        axButton.target = self
+        axButton.action = #selector(openAX)
+        starButton.target = self
+        starButton.action = #selector(openGitHub)
+    }
+
+    func update(hasMicrophone: Bool, hasAccessibility: Bool) {
+        micStatusLabel.stringValue = hasMicrophone ? "✅  1. Доступ к микрофону" : "⏳  1. Доступ к микрофону"
+        micButton.isEnabled = !hasMicrophone
+        micButton.title = hasMicrophone ? "Выдан" : "Открыть"
+
+        axStatusLabel.stringValue = hasAccessibility ? "✅  2. Универсальный доступ" : "⏳  2. Универсальный доступ"
+        axButton.isEnabled = !hasAccessibility
+        axButton.title = hasAccessibility ? "Выдан" : "Открыть"
+
+        if hasMicrophone && hasAccessibility {
+            window.orderOut(nil)
+        }
+    }
+
+    func show() {
+        NSApplication.shared.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
+    }
+
+    func close() {
+        window.orderOut(nil)
+    }
+
+    @objc private func openMic() {
+        Permissions.openMicrophoneSettings()
+    }
+
+    @objc private func openAX() {
+        Permissions.openAccessibilitySettings()
+    }
+
+    @objc private func openGitHub() {
+        NSWorkspace.shared.open(Self.repoURL)
+    }
+}

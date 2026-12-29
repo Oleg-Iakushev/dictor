@@ -1,0 +1,51 @@
+name: macOS CI & Release
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build-and-test-macos:
+    runs-on: macos-15
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Build libtinyasr.a
+        working-directory: macos
+        run: ./Scripts/build-tinyasr.sh
+
+      - name: Download TinyASR models
+        working-directory: macos
+        run: ./Scripts/setup-models.sh
+
+      - name: Run DictorTests
+        working-directory: macos
+        run: swift run DictorTests
+
+      - name: Package Dictor DMG
+        working-directory: macos
+        run: |
+          VERSION="${GITHUB_REF_NAME:-dev}"
+          ./Scripts/package-dmg.sh "$VERSION"
+
+      - name: Upload DMG artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Dictor-macOS-arm64
+          path: macos/build/Dictor-*-macOS-arm64.dmg
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: macos/build/Dictor-*-macOS-arm64.dmg
