@@ -14,7 +14,7 @@ final class OnboardingWindowController {
 
     init() {
         window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 420, height: 248),
+            contentRect: NSRect(x: 0, y: 0, width: 430, height: 278),
             styleMask: [.titled, .closable],
             backing: .buffered,
             defer: false
@@ -28,7 +28,7 @@ final class OnboardingWindowController {
 
         let title = NSTextField(labelWithString: "Два шага для старта Dictor")
         title.font = .systemFont(ofSize: 16, weight: .semibold)
-        title.frame = NSRect(x: 24, y: 198, width: 372, height: 24)
+        title.frame = NSRect(x: 24, y: 228, width: 382, height: 24)
         content.addSubview(title)
 
         let subtitle = NSTextField(labelWithString: "100% локально на твоём Mac. Разрешения нужны только для записи голоса и вставки текста.")
@@ -36,33 +36,35 @@ final class OnboardingWindowController {
         subtitle.textColor = .secondaryLabelColor
         subtitle.maximumNumberOfLines = 2
         subtitle.lineBreakMode = .byWordWrapping
-        subtitle.frame = NSRect(x: 24, y: 160, width: 372, height: 34)
+        subtitle.frame = NSRect(x: 24, y: 190, width: 382, height: 34)
         content.addSubview(subtitle)
 
         micStatusLabel = NSTextField(labelWithString: "⏳  1. Доступ к микрофону")
         micStatusLabel.font = .systemFont(ofSize: 13, weight: .medium)
-        micStatusLabel.frame = NSRect(x: 24, y: 120, width: 240, height: 22)
+        micStatusLabel.frame = NSRect(x: 24, y: 150, width: 250, height: 22)
         content.addSubview(micStatusLabel)
 
         micButton = NSButton(title: "Открыть", target: nil, action: nil)
         micButton.bezelStyle = .rounded
-        micButton.frame = NSRect(x: 292, y: 115, width: 104, height: 28)
+        micButton.frame = NSRect(x: 302, y: 145, width: 104, height: 28)
         content.addSubview(micButton)
 
         axStatusLabel = NSTextField(labelWithString: "⏳  2. Универсальный доступ")
         axStatusLabel.font = .systemFont(ofSize: 13, weight: .medium)
-        axStatusLabel.frame = NSRect(x: 24, y: 78, width: 240, height: 22)
+        axStatusLabel.frame = NSRect(x: 24, y: 108, width: 250, height: 22)
         content.addSubview(axStatusLabel)
 
         axButton = NSButton(title: "Открыть", target: nil, action: nil)
         axButton.bezelStyle = .rounded
-        axButton.frame = NSRect(x: 292, y: 73, width: 104, height: 28)
+        axButton.frame = NSRect(x: 302, y: 103, width: 104, height: 28)
         content.addSubview(axButton)
 
-        footerLabel = NSTextField(labelWithString: "Окно закроется само, как только оба доступа будут выданы.")
+        footerLabel = NSTextField(labelWithString: "После обновления: если галочка Dictor уже стоит, выключи и включи её заново (или удали кнопкой «−» и добавь снова). Окно закроется само.")
         footerLabel.font = .systemFont(ofSize: 11)
         footerLabel.textColor = .secondaryLabelColor
-        footerLabel.frame = NSRect(x: 24, y: 40, width: 372, height: 18)
+        footerLabel.maximumNumberOfLines = 3
+        footerLabel.lineBreakMode = .byWordWrapping
+        footerLabel.frame = NSRect(x: 24, y: 44, width: 382, height: 48)
         content.addSubview(footerLabel)
 
         let starButton = NSButton(title: "⭐ Поддержать проект звездой на GitHub", target: nil, action: nil)

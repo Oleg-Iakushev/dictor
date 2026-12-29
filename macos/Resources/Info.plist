@@ -17,14 +17,22 @@
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>1.0.0</string>
+    <string>1.1.0</string>
     <key>CFBundleVersion</key>
-    <string>1</string>
+    <string>1.1.0</string>
     <key>LSMinimumSystemVersion</key>
     <string>14.0</string>
     <key>LSUIElement</key>
     <true/>
     <key>NSMicrophoneUsageDescription</key>
     <string>Dictor использует микрофон для 100% локального распознавания речи без отправки данных в интернет.</string>
+    <key>SUFeedURL</key>
+    <string>https://github.com/Oleg-Iakushev/dictor/releases/latest/download/appcast.xml</string>
+    <key>SUPublicEDKey</key>
+    <string>f7zqntGL3PM2Hy5fd3y2Beul11pZFkmWhzPjpyVuHdY=</string>
+    <key>SUEnableAutomaticChecks</key>
+    <true/>
+    <key>SUScheduledCheckInterval</key>
+    <integer>86400</integer>
 </dict>
 </plist>

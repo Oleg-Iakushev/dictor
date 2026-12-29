@@ -2,16 +2,20 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-VERSION="${1:-v1.0.0}"
+REPO_DIR="$(cd "$ROOT_DIR/.." && pwd)"
+VERSION="${1:-v1.1.0}"
 OUT_DMG="$ROOT_DIR/build/Dictor-${VERSION}-macOS-arm64.dmg"
 STAGING="$(mktemp -d)"
 
 trap 'rm -rf "$STAGING"' EXIT
 
-"$ROOT_DIR/Scripts/build-app.sh" --bundle-models
+"$ROOT_DIR/Scripts/build-app.sh" --bundle-models --version "$VERSION"
 
-cp -R "$ROOT_DIR/build/Dictor.app" "$STAGING/Dictor.app"
+ditto "$ROOT_DIR/build/Dictor.app" "$STAGING/Dictor.app"
 ln -s /Applications "$STAGING/Applications"
+if [ -f "$REPO_DIR/LICENSE" ]; then
+    cp "$REPO_DIR/LICENSE" "$STAGING/LICENSE.txt"
+fi
 
 rm -f "$OUT_DMG"
 hdiutil create \

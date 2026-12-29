@@ -1,5 +1,6 @@
 import AppKit
 import DictorCore
+import Sparkle
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
@@ -8,12 +9,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private static let triggerKey = "hotkeyTrigger"
 
     private let controller = DictationController()
+    private var updaterController: SPUStandardUpdaterController?
     private var menuBar: MenuBarController?
     private var hud: RecordingHUD?
     private var onboarding: OnboardingWindowController?
     private var permissionTimer: Timer?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        if Bundle.main.bundleURL.pathExtension == "app" {
+            updaterController = SPUStandardUpdaterController(
+                startingUpdater: true,
+                updaterDelegate: nil,
+                userDriverDelegate: nil
+            )
+        }
+
         let defaults = UserDefaults.standard
         let muteEnabled = defaults.object(forKey: Self.muteKey) as? Bool ?? true
         let language = defaults.string(forKey: Self.languageKey).flatMap(DictorLanguage.init) ?? .ru
@@ -50,6 +60,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             onToggleMuteWhileRecording: { [weak self] enabled in
                 UserDefaults.standard.set(enabled, forKey: Self.muteKey)
                 self?.controller.muteWhileRecording = enabled
+            },
+            onCheckForUpdates: { [weak self] in
+                NSApplication.shared.activate(ignoringOtherApps: true)
+                self?.updaterController?.checkForUpdates(nil)
             },
             onQuit: { NSApplication.shared.terminate(nil) }
         )

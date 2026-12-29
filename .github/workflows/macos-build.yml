@@ -2,6 +2,9 @@ name: macOS Build (Reusable)
 
 on:
   workflow_call:
+    secrets:
+      SPARKLE_PRIVATE_KEY:
+        required: false
 
 jobs:
   build-and-test-macos:
@@ -33,8 +36,23 @@ jobs:
           VERSION="${GITHUB_REF_NAME:-dev}"
           ./Scripts/package-dmg.sh "$VERSION"
 
-      - name: Upload DMG artifact
+      - name: Generate Sparkle appcast
+        if: startsWith(github.ref, 'refs/tags/v') && secrets.SPARKLE_PRIVATE_KEY != ''
+        working-directory: macos
+        env:
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+        run: |
+          VERSION="${GITHUB_REF_NAME}"
+          ./Scripts/generate-appcast.sh \
+            "$VERSION" \
+            "build/Dictor-${VERSION}-macOS-arm64.dmg" \
+            "build/appcast.xml"
+
+      - name: Upload release artifacts
         uses: actions/upload-artifact@v4
         with:
           name: Dictor-macOS-arm64
-          path: macos/build/Dictor-*-macOS-arm64.dmg
+          path: |
+            macos/build/Dictor-*-macOS-arm64.dmg
+            macos/build/appcast.xml
+          if-no-files-found: error

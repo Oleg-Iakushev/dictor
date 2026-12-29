@@ -10,6 +10,9 @@ let package = Package(
         .library(name: "DictorCore", targets: ["DictorCore"]),
         .executable(name: "Dictor", targets: ["Dictor"])
     ],
+    dependencies: [
+        .package(url: "https://github.com/sparkle-project/Sparkle", from: "2.11.1")
+    ],
     targets: [
         .target(
             name: "CTinyASR",
@@ -26,8 +29,14 @@ let package = Package(
         ),
         .executableTarget(
             name: "Dictor",
-            dependencies: ["DictorCore"],
-            path: "Sources/Dictor"
+            dependencies: [
+                "DictorCore",
+                .product(name: "Sparkle", package: "Sparkle")
+            ],
+            path: "Sources/Dictor",
+            linkerSettings: [
+                .unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", "@executable_path/../Frameworks"])
+            ]
         ),
         .executableTarget(
             name: "DictorTests",

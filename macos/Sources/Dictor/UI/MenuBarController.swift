@@ -18,6 +18,7 @@ final class MenuBarController: NSObject {
     private let onSelectLanguage: (DictorLanguage) -> Void
     private let onSelectTrigger: (HotkeyTrigger) -> Void
     private let onToggleMuteWhileRecording: (Bool) -> Void
+    private let onCheckForUpdates: () -> Void
     private let onQuit: () -> Void
 
     init(
@@ -29,6 +30,7 @@ final class MenuBarController: NSObject {
         onSelectLanguage: @escaping (DictorLanguage) -> Void,
         onSelectTrigger: @escaping (HotkeyTrigger) -> Void,
         onToggleMuteWhileRecording: @escaping (Bool) -> Void,
+        onCheckForUpdates: @escaping () -> Void,
         onQuit: @escaping () -> Void
     ) {
         self.onOpenOnboarding = onOpenOnboarding
@@ -36,6 +38,7 @@ final class MenuBarController: NSObject {
         self.onSelectLanguage = onSelectLanguage
         self.onSelectTrigger = onSelectTrigger
         self.onToggleMuteWhileRecording = onToggleMuteWhileRecording
+        self.onCheckForUpdates = onCheckForUpdates
         self.onQuit = onQuit
 
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
@@ -96,6 +99,10 @@ final class MenuBarController: NSObject {
         menu.addItem(muteWhileRecordingMenuItem)
         menu.addItem(launchAtLoginMenuItem)
         menu.addItem(.separator())
+
+        let updateItem = NSMenuItem(title: "Проверить обновления...", action: #selector(handleCheckForUpdates), keyEquivalent: "")
+        updateItem.target = self
+        menu.addItem(updateItem)
 
         let starItem = NSMenuItem(title: "⭐ Поставить звезду на GitHub", action: #selector(openGitHub), keyEquivalent: "")
         starItem.target = self
@@ -242,6 +249,10 @@ final class MenuBarController: NSObject {
 
     @objc private func openGitHub() {
         NSWorkspace.shared.open(OnboardingWindowController.repoURL)
+    }
+
+    @objc private func handleCheckForUpdates() {
+        onCheckForUpdates()
     }
 
     @objc private func handleQuit() {
