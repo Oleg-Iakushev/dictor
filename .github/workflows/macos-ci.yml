@@ -1,0 +1,28 @@
+name: macOS CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "macos/**"
+      - "shared/**"
+      - ".github/workflows/macos-ci.yml"
+      - ".github/workflows/macos-build.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "macos/**"
+      - "shared/**"
+      - ".github/workflows/macos-ci.yml"
+      - ".github/workflows/macos-build.yml"
+
+concurrency:
+  group: macos-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    uses: ./.github/workflows/macos-build.yml

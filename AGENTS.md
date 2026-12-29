@@ -64,5 +64,5 @@ swift run DictorTests --filter HotkeyClassifierTests
   tccutil reset Microphone com.olegiakushev.dictor
   ```
 - **Headless GitHub Actions CI (`macos-15`):** `say -v Milena` is unavailable on headless VMs (`ASREngineIntegrationTests` gracefully `TestSkip`s it). Keep tests deterministic with `AsyncGate` / `waitUntil` — never use short fixed `Task.sleep` in assertions.
-- **GitHub Actions workflow (`.github/workflows/macos-release.yml`):** Never combine `paths-ignore` with `tags: ["v*"]` under `on.push`.
+- **GitHub Actions workflows (`.github/workflows/`):** Split into `macos-build.yml` (reusable single source of truth), `macos-ci.yml` (code paths only on `main`/PR), and `macos-release.yml` (tags `v*` only) so doc-only commits never trigger macOS builds.
 - **Windows port (`windows/`):** Build a single native Rust binary (`dictor.exe`) directly on the `tinyasr` crate + Win32/WASAPI following `docs/specs/dictor-spec.md` and `shared/test-vectors/`.
