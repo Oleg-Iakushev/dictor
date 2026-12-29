@@ -125,43 +125,73 @@ final class MenuBarController: NSObject {
     ) {
         setupMenuItem.isHidden = (hasAccessibility && hasMicrophone)
 
-        let symbolName: String
+        let iconImage: NSImage?
         switch state {
         case .loading:
-            symbolName = "ellipsis.circle"
+            iconImage = Self.sfSymbol("ellipsis.circle")
             statusMenuItem.title = "Загрузка моделей..."
             reloadMenuItem.isHidden = true
         case .ready:
             if !hasAccessibility {
-                symbolName = "exclamationmark.triangle"
+                iconImage = Self.sfSymbol("exclamationmark.triangle")
                 statusMenuItem.title = "Нужен Универсальный доступ"
             } else if !hasMicrophone {
-                symbolName = "exclamationmark.triangle"
+                iconImage = Self.sfSymbol("exclamationmark.triangle")
                 statusMenuItem.title = "Нужен доступ к микрофону"
             } else {
-                symbolName = "mic"
+                iconImage = Self.waveformMenuIcon(accentCenter: false)
                 statusMenuItem.title = "Готов — удерживай \(trigger.displayName) (\(language.hudBadge))"
             }
             reloadMenuItem.isHidden = true
         case .recording:
-            symbolName = "mic.fill"
+            iconImage = Self.waveformMenuIcon(accentCenter: true)
             statusMenuItem.title = "Запись речи (\(language.hudBadge))..."
             reloadMenuItem.isHidden = true
         case .finalizing:
-            symbolName = "ellipsis.circle"
+            iconImage = Self.sfSymbol("ellipsis.circle")
             statusMenuItem.title = "Распознавание..."
             reloadMenuItem.isHidden = true
         case .error(let msg):
-            symbolName = "exclamationmark.triangle"
+            iconImage = Self.sfSymbol("exclamationmark.triangle")
             statusMenuItem.title = "Ошибка: \(msg)"
             reloadMenuItem.isHidden = false
         }
 
         if let button = statusItem.button {
-            let image = NSImage(systemSymbolName: symbolName, accessibilityDescription: "Dictor")
-            image?.isTemplate = true
-            button.image = image
+            button.image = iconImage
         }
+    }
+
+    private static func sfSymbol(_ name: String) -> NSImage? {
+        let img = NSImage(systemSymbolName: name, accessibilityDescription: "Dictor")
+        img?.isTemplate = true
+        return img
+    }
+
+    private static func waveformMenuIcon(accentCenter: Bool) -> NSImage {
+        let size = NSSize(width: 18, height: 18)
+        let img = NSImage(size: size, flipped: false) { rect in
+            let heights: [CGFloat] = [5.0, 9.5, 13.5, 8.5, 4.5]
+            let barW: CGFloat = 2.0
+            let gap: CGFloat = 1.6
+            let totalW = CGFloat(heights.count) * barW + CGFloat(heights.count - 1) * gap
+            let startX = (rect.width - totalW) / 2.0
+
+            for (i, h) in heights.enumerated() {
+                let x = startX + CGFloat(i) * (barW + gap)
+                let y = (rect.height - h) / 2.0
+                let path = NSBezierPath(roundedRect: NSRect(x: x, y: y, width: barW, height: h), xRadius: barW / 2, yRadius: barW / 2)
+                if accentCenter && i == 2 {
+                    NSColor(calibratedRed: 1.0, green: 0.27, blue: 0.23, alpha: 1.0).setFill()
+                } else {
+                    NSColor.labelColor.setFill()
+                }
+                path.fill()
+            }
+            return true
+        }
+        img.isTemplate = !accentCenter
+        return img
     }
 
     @objc private func openSetup() {
