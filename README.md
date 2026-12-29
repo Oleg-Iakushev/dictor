@@ -20,6 +20,10 @@ Free, open-source (GPL-3.0), native Swift binary (**1.3 MB**), zero cloud, zero 
 
 ---
 
+> **По-русски (кратко):** **Dictor** — бесплатный 100% локальный голосовой ввод (диктовка) для **macOS Apple Silicon (M1–M4)** на базе [`tinyasr`](https://github.com/dkaraush/tinyasr) — быстрая оффлайн-альтернатива Wispr Flow, Superwhisper и MacWhisper. Задержка **~45 мс**, весит **1.3 МБ** (~80–105 МБ RAM, отлично работает на 8 GB Mac), распознаёт **русский, английский и украинский** с пунктуацией, сам глушит YouTube/Spotify на время речи и не портит буфер обмена. [Полная инструкция на русском -> `README.ru.md`](README.ru.md) · [Скачать `Dictor.dmg`](https://github.com/Oleg-Iakushev/dictor/releases/latest)
+
+---
+
 ## Why Dictor?
 
 Most local dictation apps on macOS bundle multi-gigabyte Whisper models or heavy Electron/Python runtimes that choke 8 GB Macs and add 1–3 seconds of latency. **Dictor** is built on Telegram's quantized INT4 [`tinyasr`](https://github.com/dkaraush/tinyasr) engine linked statically into a 1.3 MB native Swift app:
