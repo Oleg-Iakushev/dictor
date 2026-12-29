@@ -53,7 +53,10 @@ swift run DictorTests --filter HotkeyClassifierTests
 ./Scripts/build-app.sh --bundle-models
 
 # Build release DMG
-./Scripts/package-dmg.sh v1.0.2
+./Scripts/package-dmg.sh v1.1.0
+
+# Full canonical release (pre-flight, tests, build DMG, EdDSA appcast, SHA-256, tag, gh release, live verify)
+./Scripts/release.sh v1.1.0
 ```
 
 ## Known Gotchas (Do Not Re-Learn the Hard Way)
@@ -63,6 +66,5 @@ swift run DictorTests --filter HotkeyClassifierTests
   tccutil reset Accessibility com.olegiakushev.dictor
   tccutil reset Microphone com.olegiakushev.dictor
   ```
-- **Headless GitHub Actions CI (`macos-15`):** `say -v Milena` is unavailable on headless VMs (`ASREngineIntegrationTests` gracefully `TestSkip`s it). Keep tests deterministic with `AsyncGate` / `waitUntil` — never use short fixed `Task.sleep` in assertions.
-- **GitHub Actions workflows (`.github/workflows/`):** Split into `macos-build.yml` (reusable single source of truth), `macos-ci.yml` (code paths only on `main`/PR), and `macos-release.yml` (tags `v*` only) so doc-only commits never trigger macOS builds.
+- **Local-first macOS releases (`./Scripts/release.sh`):** Releases are built, tested, EdDSA-signed (via macOS Keychain account `dictor`), and published directly from the local Apple Silicon Mac via `gh release create` — zero GitHub Actions macOS queue timeouts.
 - **Windows port (`windows/`):** Build a single native Rust binary (`dictor.exe`) directly on the `tinyasr` crate + Win32/WASAPI following `docs/specs/dictor-spec.md` and `shared/test-vectors/`.
