@@ -9,6 +9,10 @@
 
 [English](README.md) · **Русский** · [Для AI-агентов (`llms.txt`)](llms.txt)
 
+[![Скачать macOS DMG](https://img.shields.io/github/v/release/Oleg-Iakushev/dictor?label=Download%20macOS%20DMG&style=for-the-badge)](https://github.com/Oleg-Iakushev/dictor/releases/latest)
+[![Скачивания](https://img.shields.io/github/downloads/Oleg-Iakushev/dictor/total?label=Downloads&style=for-the-badge&color=success)](https://github.com/Oleg-Iakushev/dictor/releases)
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg?style=for-the-badge)](LICENSE)
+
 > Если Dictor сэкономил тебе время — поставь **⭐ Star** этому репозиторию, это лучшая поддержка проекта!
 
 </div>

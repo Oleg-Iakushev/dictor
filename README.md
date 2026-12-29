@@ -12,6 +12,7 @@ Free, open-source (GPL-3.0), native Swift binary (**1.3 MB**), zero cloud, zero 
 **English** · [Русский](README.ru.md) · [For AI Agents (`llms.txt`)](llms.txt)
 
 [![Download macOS](https://img.shields.io/github/v/release/Oleg-Iakushev/dictor?label=Download%20macOS%20DMG&style=for-the-badge)](https://github.com/Oleg-Iakushev/dictor/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/Oleg-Iakushev/dictor/total?label=Downloads&style=for-the-badge&color=success)](https://github.com/Oleg-Iakushev/dictor/releases)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg?style=for-the-badge)](LICENSE)
 
 > If Dictor saves you time, please **⭐ Star this repository** — it helps others discover fast local voice typing.
