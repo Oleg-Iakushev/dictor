@@ -1,11 +1,11 @@
 import AppKit
-import Foundation
 import DictorCore
+import Foundation
 
 func textInserterTests() -> [TestCase] {
     [
         TestCase(name: "TextInserterTests.insertsTextTriggersPasteAndRestoresOriginalClipboard") {
-            let name = NSPasteboard.Name("tinyvoice.test.restore.\(UUID().uuidString)")
+            let name = NSPasteboard.Name("dictor.test.restore.\(UUID().uuidString)")
             try await MainActor.run {
                 let pb = NSPasteboard(name: name)
                 pb.clearContents()
@@ -26,15 +26,17 @@ func textInserterTests() -> [TestCase] {
                 try expect(sawTransientMarker, "Expected org.nspasteboard.TransientType marker during paste")
             }
 
-            try await Task.sleep(nanoseconds: 120_000_000)
-
-            let restored = await MainActor.run {
-                NSPasteboard(name: name).string(forType: .string)
+            let deadline = CFAbsoluteTimeGetCurrent() + 2.0
+            var restored: String?
+            while CFAbsoluteTimeGetCurrent() < deadline {
+                restored = await MainActor.run { NSPasteboard(name: name).string(forType: .string) }
+                if restored == "original value" { break }
+                try await Task.sleep(nanoseconds: 20_000_000)
             }
             try expectEqual(restored, "original value")
         },
         TestCase(name: "TextInserterTests.doesNotOverwriteClipboardIfUserCopiedDuringRestoreWindow") {
-            let name = NSPasteboard.Name("tinyvoice.test.race.\(UUID().uuidString)")
+            let name = NSPasteboard.Name("dictor.test.race.\(UUID().uuidString)")
             await MainActor.run {
                 let pb = NSPasteboard(name: name)
                 pb.clearContents()
@@ -49,7 +51,7 @@ func textInserterTests() -> [TestCase] {
                 )
                 inserter.insert("dictated")
             }
-            try await Task.sleep(nanoseconds: 120_000_000)
+            try await Task.sleep(nanoseconds: 250_000_000)
             let finalValue = await MainActor.run {
                 NSPasteboard(name: name).string(forType: .string)
             }

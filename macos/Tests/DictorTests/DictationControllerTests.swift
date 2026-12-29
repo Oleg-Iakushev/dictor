@@ -1,28 +1,69 @@
-import Foundation
 import DictorCore
+import Foundation
+
+private func waitUntil(timeout: TimeInterval = 2.0, _ condition: @escaping @MainActor () -> Bool) async throws {
+    let deadline = CFAbsoluteTimeGetCurrent() + timeout
+    while CFAbsoluteTimeGetCurrent() < deadline {
+        if await condition() { return }
+        try await Task.sleep(nanoseconds: 10_000_000)
+    }
+    let ok = await condition()
+    try expect(ok, "Timed out waiting for condition after \(timeout)s")
+}
+
+private final class AsyncGate: @unchecked Sendable {
+    private let lock = NSLock()
+    private var released = false
+    private var continuations: [CheckedContinuation<Void, Never>] = []
+
+    func wait() async {
+        await withCheckedContinuation { cont in
+            lock.withLock {
+                if released {
+                    cont.resume()
+                } else {
+                    continuations.append(cont)
+                }
+            }
+        }
+    }
+
+    func open() {
+        let toResume: [CheckedContinuation<Void, Never>] = lock.withLock {
+            released = true
+            let list = continuations
+            continuations.removeAll()
+            return list
+        }
+        for c in toResume { c.resume() }
+    }
+}
 
 private final class MockASR: ASRProviding, @unchecked Sendable {
     private let lock = NSLock()
     var resultText = "Привет."
-    var finishDelayNs: UInt64 = 0
+    var firstFinishGate: AsyncGate?
     var pushedSampleCount = 0
     var cancelCount = 0
+    private var finishCallCount = 0
     private var activeID: UUID?
 
     func loadModels(from directory: URL) async throws {}
     func startSession(id: UUID, language: DictorLanguage) {
-        lock.lock()
-        activeID = id
-        lock.unlock()
+        lock.withLock { activeID = id }
     }
     func push(samples: [Float], sessionID: UUID) {
-        lock.lock()
-        if activeID == sessionID { pushedSampleCount += samples.count }
-        lock.unlock()
+        lock.withLock {
+            if activeID == sessionID { pushedSampleCount += samples.count }
+        }
     }
     func finishSession(sessionID: UUID) async -> String {
-        if finishDelayNs > 0 {
-            try? await Task.sleep(nanoseconds: finishDelayNs)
+        let gateToWait: AsyncGate? = lock.withLock {
+            finishCallCount += 1
+            return finishCallCount == 1 ? firstFinishGate : nil
+        }
+        if let gateToWait {
+            await gateToWait.wait()
         }
         return lock.withLock {
             guard activeID == sessionID else { return "" }
@@ -31,10 +72,10 @@ private final class MockASR: ASRProviding, @unchecked Sendable {
         }
     }
     func cancelSession(sessionID: UUID) {
-        lock.lock()
-        if activeID == sessionID { activeID = nil }
-        cancelCount += 1
-        lock.unlock()
+        lock.withLock {
+            if activeID == sessionID { activeID = nil }
+            cancelCount += 1
+        }
     }
 }
 
@@ -52,7 +93,6 @@ private final class MockAudio: AudioCapturing, @unchecked Sendable {
         self.onSamples = onSamples
     }
 
-    func updateTrigger(_ trigger: HotkeyTrigger) {}
     func stop() {
         stopCount += 1
         onSamples = nil
@@ -65,7 +105,8 @@ private final class MockHotkey: HotkeyMonitoring, @unchecked Sendable {
     var onEnd: (@Sendable () -> Void)?
     var onCancel: (@Sendable () -> Void)?
 
-    func start(trigger: HotkeyTrigger, 
+    func start(
+        trigger: HotkeyTrigger,
         isRecording: @escaping @Sendable () -> Bool,
         onPressStart: @escaping @Sendable () -> Void,
         onPressEnd: @escaping @Sendable () -> Void,
@@ -79,6 +120,7 @@ private final class MockHotkey: HotkeyMonitoring, @unchecked Sendable {
     }
 
     func updateTrigger(_ trigger: HotkeyTrigger) {}
+
     func stop() {
         isRecording = nil
         onStart = nil
@@ -122,25 +164,23 @@ func dictationControllerTests() -> [TestCase] {
             }
 
             await MainActor.run { controller.start() }
-            try await Task.sleep(nanoseconds: 50_000_000)
-
-            let stateAfterLoad = await MainActor.run { controller.state }
-            try expectEqual(stateAfterLoad, .ready)
+            try await waitUntil { controller.state == .ready }
             try expectEqual(hotkey.isRecording?(), false)
 
             hotkey.onStart?()
-            try await Task.sleep(nanoseconds: 30_000_000)
+            try await waitUntil {
+                if case .recording = controller.state { return true }
+                return false
+            }
             try expectEqual(hotkey.isRecording?(), true)
             audio.onSamples?([0.1, 0.2, 0.3])
 
             timeBox.set(10.5)
             hotkey.onEnd?()
-            try await Task.sleep(nanoseconds: 80_000_000)
+            try await waitUntil { controller.state == .ready && !inserter.inserted.isEmpty }
 
             let inserted = await MainActor.run { inserter.inserted }
-            let finalState = await MainActor.run { controller.state }
             try expectEqual(inserted, ["Привет."])
-            try expectEqual(finalState, .ready)
             try expectEqual(hotkey.isRecording?(), false)
             try expectEqual(asr.pushedSampleCount, 3)
             try expectEqual(audio.startCount, 1)
@@ -165,23 +205,25 @@ func dictationControllerTests() -> [TestCase] {
             }
 
             await MainActor.run { controller.start() }
-            try await Task.sleep(nanoseconds: 50_000_000)
+            try await waitUntil { controller.state == .ready }
 
             hotkey.onStart?()
-            try await Task.sleep(nanoseconds: 20_000_000)
+            try await waitUntil {
+                if case .recording = controller.state { return true }
+                return false
+            }
             timeBox.set(20.1) // 100 ms < 200 ms
             hotkey.onEnd?()
-            try await Task.sleep(nanoseconds: 50_000_000)
+            try await waitUntil { controller.state == .ready }
 
             let inserted = await MainActor.run { inserter.inserted }
-            let finalState = await MainActor.run { controller.state }
             try expectEqual(inserted, [])
             try expectEqual(asr.cancelCount, 1)
-            try expectEqual(finalState, .ready)
         },
         TestCase(name: "DictationControllerTests.secondSessionSurvivesStaleFinishFromCancelledFirstSession") {
+            let gate = AsyncGate()
             let asr = MockASR()
-            asr.finishDelayNs = 100_000_000
+            asr.firstFinishGate = gate
             asr.resultText = "новая фраза"
             let audio = MockAudio()
             let hotkey = MockHotkey()
@@ -200,24 +242,38 @@ func dictationControllerTests() -> [TestCase] {
             }
 
             await MainActor.run { controller.start() }
-            try await Task.sleep(nanoseconds: 50_000_000)
+            try await waitUntil { controller.state == .ready }
 
-            // Session 1: start -> release -> cancel while finalizing
+            // Session 1: start -> release -> cancel while finish is blocked on gate
             hotkey.onStart?()
-            try await Task.sleep(nanoseconds: 20_000_000)
+            try await waitUntil {
+                if case .recording = controller.state { return true }
+                return false
+            }
             timeBox.set(30.5)
             hotkey.onEnd?()
-            try await Task.sleep(nanoseconds: 20_000_000)
+            try await waitUntil {
+                if case .finalizing = controller.state { return true }
+                return false
+            }
             hotkey.onCancel?()
-            try await Task.sleep(nanoseconds: 20_000_000)
+            try await waitUntil { controller.state == .ready }
 
-            // Session 2: immediately start while Session 1's slow finish is still in flight
+            // Session 2: start while Session 1's finish is still suspended on gate
             timeBox.set(31.0)
             hotkey.onStart?()
-            try await Task.sleep(nanoseconds: 120_000_000) // Session 1's stale finish completes here
+            try await waitUntil {
+                if case .recording = controller.state { return true }
+                return false
+            }
+
+            // Release Session 1's stale finish now — must NOT clobber Session 2
+            gate.open()
+            try await Task.sleep(nanoseconds: 30_000_000)
+
             timeBox.set(31.5)
             hotkey.onEnd?()
-            try await Task.sleep(nanoseconds: 150_000_000)
+            try await waitUntil { controller.state == .ready && !inserter.inserted.isEmpty }
 
             let inserted = await MainActor.run { inserter.inserted }
             try expectEqual(inserted, ["новая фраза"])
@@ -242,36 +298,45 @@ func dictationControllerTests() -> [TestCase] {
             }
 
             await MainActor.run { controller.start() }
-            try await Task.sleep(nanoseconds: 50_000_000)
+            try await waitUntil { controller.state == .ready }
 
-            // 1. Normal dictation: mute on start, restore on release
+            // 1. Normal dictation
             hotkey.onStart?()
-            try await Task.sleep(nanoseconds: 20_000_000)
+            try await waitUntil {
+                if case .recording = controller.state { return true }
+                return false
+            }
             try expectEqual(muter.muteCount, 1)
             try expectEqual(muter.restoreCount, 0)
 
             timeBox.set(40.5)
             hotkey.onEnd?()
-            try await Task.sleep(nanoseconds: 50_000_000)
+            try await waitUntil { controller.state == .ready }
             try expectEqual(muter.restoreCount, 1)
 
-            // 2. Cancelled dictation: mute on start, restore on cancel
+            // 2. Cancelled dictation
             timeBox.set(41.0)
             hotkey.onStart?()
-            try await Task.sleep(nanoseconds: 20_000_000)
+            try await waitUntil {
+                if case .recording = controller.state { return true }
+                return false
+            }
             try expectEqual(muter.muteCount, 2)
             hotkey.onCancel?()
-            try await Task.sleep(nanoseconds: 30_000_000)
+            try await waitUntil { controller.state == .ready }
             try expectEqual(muter.restoreCount, 2)
 
-            // 3. Disabled toggle: no mute
+            // 3. Disabled toggle
             await MainActor.run { controller.muteWhileRecording = false }
             timeBox.set(42.0)
             hotkey.onStart?()
-            try await Task.sleep(nanoseconds: 20_000_000)
+            try await waitUntil {
+                if case .recording = controller.state { return true }
+                return false
+            }
             try expectEqual(muter.muteCount, 2)
             hotkey.onCancel?()
-            try await Task.sleep(nanoseconds: 30_000_000)
+            try await waitUntil { controller.state == .ready }
         }
     ]
 }
@@ -280,6 +345,6 @@ private final class LockedTime: @unchecked Sendable {
     private let lock = NSLock()
     private var value: TimeInterval
     init(_ value: TimeInterval) { self.value = value }
-    func get() -> TimeInterval { lock.lock(); defer { lock.unlock() }; return value }
-    func set(_ v: TimeInterval) { lock.lock(); defer { lock.unlock() }; value = v }
+    func get() -> TimeInterval { lock.withLock { value } }
+    func set(_ v: TimeInterval) { lock.withLock { value = v } }
 }
