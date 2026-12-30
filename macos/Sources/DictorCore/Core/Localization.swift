@@ -109,8 +109,8 @@ public struct L10n: Equatable, Sendable {
 
     public var menuStarOnGitHub: String {
         switch locale {
-        case .ru: return "⭐ Поставить звезду на GitHub"
-        case .en: return "⭐ Star on GitHub"
+        case .ru: return "Поставить звезду на GitHub"
+        case .en: return "Star on GitHub"
         }
     }
 
@@ -135,27 +135,55 @@ public struct L10n: Equatable, Sendable {
         }
     }
 
-    // MARK: - Status Line
+    public func appLanguageShort(_ preference: AppLanguagePreference) -> String {
+        switch preference {
+        case .auto:
+            switch locale {
+            case .ru: return "Авто"
+            case .en: return "Auto"
+            }
+        case .en:
+            return "EN"
+        case .ru:
+            return "RU"
+        }
+    }
+
+    // MARK: - Status Header
+
+    public var statusReadyTitle: String {
+        switch locale {
+        case .ru: return "Готов к диктовке"
+        case .en: return "Ready to dictate"
+        }
+    }
+
+    public func statusReadySubtitle(trigger: HotkeyTrigger, language: DictorLanguage) -> String {
+        let keyName = trigger.displayName(for: locale)
+        switch locale {
+        case .ru: return "Удерживай \(keyName) · \(language.hudBadge)"
+        case .en: return "Hold \(keyName) · \(language.hudBadge)"
+        }
+    }
 
     public var statusNeedsAccessibility: String {
         switch locale {
         case .ru: return "Нужен Универсальный доступ"
-        case .en: return "Accessibility Permission Required"
+        case .en: return "Accessibility Required"
         }
     }
 
     public var statusNeedsMicrophone: String {
         switch locale {
         case .ru: return "Нужен доступ к микрофону"
-        case .en: return "Microphone Permission Required"
+        case .en: return "Microphone Required"
         }
     }
 
-    public func statusReady(trigger: HotkeyTrigger, language: DictorLanguage) -> String {
-        let keyName = trigger.displayName(for: locale)
+    public var statusPermissionsHint: String {
         switch locale {
-        case .ru: return "Готов — удерживай \(keyName) (\(language.hudBadge))"
-        case .en: return "Ready — hold \(keyName) (\(language.hudBadge))"
+        case .ru: return "Открой «Настроить разрешения…»"
+        case .en: return "Open “Set Up Permissions…”"
         }
     }
 
@@ -216,24 +244,36 @@ public struct L10n: Equatable, Sendable {
 
     public var onboardingSubtitle: String {
         switch locale {
-        case .ru: return "100% локально на твоём Mac. Разрешения нужны только для записи голоса и вставки текста."
-        case .en: return "100% local on your Mac. Permissions are only used for voice capture and inserting text."
+        case .ru: return "100% локально на твоём Mac. Никаких облаков и телеметрии."
+        case .en: return "100% local on your Mac. Zero cloud, zero telemetry."
         }
     }
 
-    public func onboardingMicStep(granted: Bool) -> String {
-        let icon = granted ? "✅" : "⏳"
+    public var onboardingMicTitle: String {
         switch locale {
-        case .ru: return "\(icon)  1. Доступ к микрофону"
-        case .en: return "\(icon)  1. Microphone Access"
+        case .ru: return "1. Доступ к микрофону"
+        case .en: return "1. Microphone Access"
         }
     }
 
-    public func onboardingAccessibilityStep(granted: Bool) -> String {
-        let icon = granted ? "✅" : "⏳"
+    public var onboardingMicDescription: String {
         switch locale {
-        case .ru: return "\(icon)  2. Универсальный доступ"
-        case .en: return "\(icon)  2. Accessibility Access"
+        case .ru: return "Включается только пока зажата клавиша"
+        case .en: return "Active only while holding the key"
+        }
+    }
+
+    public var onboardingAccessibilityTitle: String {
+        switch locale {
+        case .ru: return "2. Универсальный доступ"
+        case .en: return "2. Accessibility Access"
+        }
+    }
+
+    public var onboardingAccessibilityDescription: String {
+        switch locale {
+        case .ru: return "Для клавиши записи и вставки текста"
+        case .en: return "For global hotkey and text insertion"
         }
     }
 
@@ -257,15 +297,15 @@ public struct L10n: Equatable, Sendable {
 
     public var onboardingFooter: String {
         switch locale {
-        case .ru: return "После обновления Dictor сам очищает старую запись — просто включи тумблер в настройках. Окно закроется само."
-        case .en: return "After an update, Dictor clears the old entry automatically — just toggle it on in Settings. This window closes automatically."
+        case .ru: return "Окно закроется автоматически"
+        case .en: return "This window closes automatically"
         }
     }
 
     public var onboardingStarButton: String {
         switch locale {
-        case .ru: return "⭐ Поддержать проект звездой на GitHub"
-        case .en: return "⭐ Support the project with a GitHub star"
+        case .ru: return "Звезда на GitHub"
+        case .en: return "Star on GitHub"
         }
     }
 }

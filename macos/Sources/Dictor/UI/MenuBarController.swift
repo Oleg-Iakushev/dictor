@@ -3,9 +3,65 @@ import DictorCore
 import ServiceManagement
 
 @MainActor
+private final class MenuStatusHeaderView: NSView {
+    private let dotView = NSView(frame: NSRect(x: 14, y: 19, width: 8, height: 8))
+    private let titleLabel = NSTextField(labelWithString: "")
+    private let subtitleLabel = NSTextField(labelWithString: "")
+    private let versionLabel = NSTextField(labelWithString: "")
+    private var dotColor: NSColor = .systemGray
+
+    init(version: String) {
+        super.init(frame: NSRect(x: 0, y: 0, width: 288, height: 46))
+
+        dotView.wantsLayer = true
+        dotView.layer?.cornerRadius = 4
+        addSubview(dotView)
+
+        titleLabel.font = .systemFont(ofSize: 13, weight: .semibold)
+        titleLabel.textColor = .labelColor
+        titleLabel.lineBreakMode = .byTruncatingTail
+        titleLabel.frame = NSRect(x: 30, y: 23, width: 196, height: 17)
+        addSubview(titleLabel)
+
+        subtitleLabel.font = .systemFont(ofSize: 11, weight: .regular)
+        subtitleLabel.textColor = .secondaryLabelColor
+        subtitleLabel.lineBreakMode = .byTruncatingTail
+        subtitleLabel.frame = NSRect(x: 30, y: 7, width: 196, height: 15)
+        addSubview(subtitleLabel)
+
+        versionLabel.stringValue = version
+        versionLabel.font = .monospacedSystemFont(ofSize: 11, weight: .regular)
+        versionLabel.textColor = .tertiaryLabelColor
+        versionLabel.alignment = .right
+        versionLabel.frame = NSRect(x: 228, y: 15, width: 46, height: 16)
+        addSubview(versionLabel)
+
+        wantsLayer = true
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    override func updateLayer() {
+        super.updateLayer()
+        effectiveAppearance.performAsCurrentDrawingAppearance {
+            dotView.layer?.backgroundColor = dotColor.cgColor
+        }
+    }
+
+    func configure(title: String, subtitle: String, dotColor: NSColor) {
+        titleLabel.stringValue = title
+        subtitleLabel.stringValue = subtitle
+        self.dotColor = dotColor
+        needsDisplay = true
+        updateLayer()
+    }
+}
+
+@MainActor
 final class MenuBarController: NSObject, NSMenuDelegate {
     private let statusItem: NSStatusItem
-    private let statusMenuItem: NSMenuItem
+    private let statusHeaderItem = NSMenuItem()
+    private let statusHeaderView: MenuStatusHeaderView
     private let setupMenuItem: NSMenuItem
     private let reloadMenuItem: NSMenuItem
     private let langParentMenuItem: NSMenuItem
@@ -21,6 +77,10 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     private var uiLanguageItems: [AppLanguagePreference: NSMenuItem] = [:]
 
     private var l10n: L10n
+    private var currentAppLanguage: AppLanguagePreference
+    private var currentLanguage: DictorLanguage
+    private var currentTrigger: HotkeyTrigger
+
     private let onMenuWillOpen: () -> Void
     private let onOpenOnboarding: () -> Void
     private let onReload: () -> Void
@@ -48,6 +108,9 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         onQuit: @escaping () -> Void
     ) {
         self.l10n = l10n
+        self.currentAppLanguage = appLanguage
+        self.currentLanguage = language
+        self.currentTrigger = trigger
         self.onMenuWillOpen = onMenuWillOpen
         self.onOpenOnboarding = onOpenOnboarding
         self.onReload = onReload
@@ -60,12 +123,16 @@ final class MenuBarController: NSObject, NSMenuDelegate {
 
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
 
-        statusMenuItem = NSMenuItem(title: l10n.menuLoading, action: nil, keyEquivalent: "")
+        let rawVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+        let versionBadge = rawVersion.map { "v\($0)" } ?? "dev"
+        statusHeaderView = MenuStatusHeaderView(version: versionBadge)
+        statusHeaderItem.view = statusHeaderView
+
         setupMenuItem = NSMenuItem(title: l10n.menuSetupPermissions, action: nil, keyEquivalent: "")
         reloadMenuItem = NSMenuItem(title: l10n.menuReloadModels, action: nil, keyEquivalent: "r")
-        langParentMenuItem = NSMenuItem(title: l10n.menuDictationLanguage, action: nil, keyEquivalent: "")
-        hotkeyParentMenuItem = NSMenuItem(title: l10n.menuHotkey, action: nil, keyEquivalent: "")
-        uiLangParentMenuItem = NSMenuItem(title: l10n.menuInterfaceLanguage, action: nil, keyEquivalent: "")
+        langParentMenuItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+        hotkeyParentMenuItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+        uiLangParentMenuItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
         muteWhileRecordingMenuItem = NSMenuItem(title: l10n.menuMuteWhileRecording, action: nil, keyEquivalent: "")
         launchAtLoginMenuItem = NSMenuItem(title: l10n.menuLaunchAtLogin, action: nil, keyEquivalent: "")
         updateMenuItem = NSMenuItem(title: l10n.menuCheckForUpdates, action: nil, keyEquivalent: "")
@@ -73,6 +140,17 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         quitMenuItem = NSMenuItem(title: l10n.menuQuit, action: nil, keyEquivalent: "q")
 
         super.init()
+
+        setupMenuItem.image = Self.menuSymbol("lock.shield")
+        reloadMenuItem.image = Self.menuSymbol("arrow.clockwise")
+        langParentMenuItem.image = Self.menuSymbol("globe")
+        hotkeyParentMenuItem.image = Self.menuSymbol("keyboard")
+        uiLangParentMenuItem.image = Self.menuSymbol("character.bubble")
+        muteWhileRecordingMenuItem.image = Self.menuSymbol("speaker.slash")
+        launchAtLoginMenuItem.image = Self.menuSymbol("arrow.up.forward.app")
+        updateMenuItem.image = Self.menuSymbol("arrow.triangle.2.circlepath")
+        starMenuItem.image = Self.menuSymbol("star")
+        quitMenuItem.image = Self.menuSymbol("power")
 
         setupMenuItem.target = self
         setupMenuItem.action = #selector(openSetup)
@@ -92,8 +170,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
 
         let menu = NSMenu()
         menu.delegate = self
-        statusMenuItem.isEnabled = false
-        menu.addItem(statusMenuItem)
+        menu.addItem(statusHeaderItem)
         menu.addItem(setupMenuItem)
         menu.addItem(reloadMenuItem)
         menu.addItem(.separator())
@@ -143,9 +220,11 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         menu.addItem(.separator())
         menu.addItem(updateMenuItem)
         menu.addItem(starMenuItem)
+        menu.addItem(.separator())
         menu.addItem(quitMenuItem)
 
         statusItem.menu = menu
+        updateParentMenuTitles()
         updateLaunchAtLoginCheckmark()
         update(
             state: .loading,
@@ -158,11 +237,9 @@ final class MenuBarController: NSObject, NSMenuDelegate {
 
     func apply(l10n: L10n, appLanguage: AppLanguagePreference) {
         self.l10n = l10n
+        self.currentAppLanguage = appLanguage
         setupMenuItem.title = l10n.menuSetupPermissions
         reloadMenuItem.title = l10n.menuReloadModels
-        langParentMenuItem.title = l10n.menuDictationLanguage
-        hotkeyParentMenuItem.title = l10n.menuHotkey
-        uiLangParentMenuItem.title = l10n.menuInterfaceLanguage
         muteWhileRecordingMenuItem.title = l10n.menuMuteWhileRecording
         launchAtLoginMenuItem.title = l10n.menuLaunchAtLogin
         updateMenuItem.title = l10n.menuCheckForUpdates
@@ -176,6 +253,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
             item.title = l10n.appLanguageOption(pref)
             item.state = (pref == appLanguage) ? .on : .off
         }
+        updateParentMenuTitles()
     }
 
     func update(
@@ -185,37 +263,69 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         hasAccessibility: Bool,
         hasMicrophone: Bool
     ) {
+        currentLanguage = language
+        currentTrigger = trigger
+        updateParentMenuTitles()
+
         setupMenuItem.isHidden = (hasAccessibility && hasMicrophone)
 
         let iconImage: NSImage?
         switch state {
         case .loading:
             iconImage = Self.sfSymbol("ellipsis.circle")
-            statusMenuItem.title = l10n.menuLoading
+            statusHeaderView.configure(
+                title: l10n.menuLoading,
+                subtitle: "TinyASR · \(language.hudBadge)",
+                dotColor: .systemGray
+            )
             reloadMenuItem.isHidden = true
         case .ready:
             if !hasAccessibility {
                 iconImage = Self.sfSymbol("exclamationmark.triangle")
-                statusMenuItem.title = l10n.statusNeedsAccessibility
+                statusHeaderView.configure(
+                    title: l10n.statusNeedsAccessibility,
+                    subtitle: l10n.statusPermissionsHint,
+                    dotColor: .systemOrange
+                )
             } else if !hasMicrophone {
                 iconImage = Self.sfSymbol("exclamationmark.triangle")
-                statusMenuItem.title = l10n.statusNeedsMicrophone
+                statusHeaderView.configure(
+                    title: l10n.statusNeedsMicrophone,
+                    subtitle: l10n.statusPermissionsHint,
+                    dotColor: .systemOrange
+                )
             } else {
                 iconImage = Self.waveformMenuIcon(accentCenter: false)
-                statusMenuItem.title = l10n.statusReady(trigger: trigger, language: language)
+                statusHeaderView.configure(
+                    title: l10n.statusReadyTitle,
+                    subtitle: l10n.statusReadySubtitle(trigger: trigger, language: language),
+                    dotColor: .systemGreen
+                )
             }
             reloadMenuItem.isHidden = true
         case .recording:
             iconImage = Self.waveformMenuIcon(accentCenter: true)
-            statusMenuItem.title = l10n.statusRecording(language: language)
+            statusHeaderView.configure(
+                title: l10n.statusRecording(language: language),
+                subtitle: l10n.statusReadySubtitle(trigger: trigger, language: language),
+                dotColor: .systemRed
+            )
             reloadMenuItem.isHidden = true
         case .finalizing:
             iconImage = Self.sfSymbol("ellipsis.circle")
-            statusMenuItem.title = l10n.statusFinalizing
+            statusHeaderView.configure(
+                title: l10n.statusFinalizing,
+                subtitle: "TinyASR · \(language.hudBadge)",
+                dotColor: .systemBlue
+            )
             reloadMenuItem.isHidden = true
         case .error(let err):
             iconImage = Self.sfSymbol("exclamationmark.triangle")
-            statusMenuItem.title = l10n.statusError(err)
+            statusHeaderView.configure(
+                title: l10n.statusError(err),
+                subtitle: l10n.menuReloadModels,
+                dotColor: .systemOrange
+            )
             reloadMenuItem.isHidden = false
         }
 
@@ -224,8 +334,21 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         }
     }
 
+    private func updateParentMenuTitles() {
+        langParentMenuItem.title = "\(l10n.menuDictationLanguage) · \(currentLanguage.hudBadge)"
+        hotkeyParentMenuItem.title = "\(l10n.menuHotkey) · \(currentTrigger.displayName(for: l10n.locale))"
+        uiLangParentMenuItem.title = "\(l10n.menuInterfaceLanguage) · \(l10n.appLanguageShort(currentAppLanguage))"
+    }
+
     private static func sfSymbol(_ name: String) -> NSImage? {
         let img = NSImage(systemSymbolName: name, accessibilityDescription: "Dictor")
+        img?.isTemplate = true
+        return img
+    }
+
+    private static func menuSymbol(_ name: String) -> NSImage? {
+        let cfg = NSImage.SymbolConfiguration(pointSize: 13, weight: .regular)
+        let img = NSImage(systemSymbolName: name, accessibilityDescription: nil)?.withSymbolConfiguration(cfg)
         img?.isTemplate = true
         return img
     }

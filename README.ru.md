@@ -4,16 +4,15 @@
 
 # Dictor
 
-**Мгновенный 100% локальный голосовой ввод для macOS (Apple Silicon) на базе [`tinyasr`](https://github.com/dkaraush/tinyasr).**  
-Зажал клавишу -> сказал фразу -> отпустил -> готовый текст с пунктуацией вставился в любое окно за **~45 мс**.
+**Зажал `Правый ⌘` → сказал фразу → отпустил → готовый текст с пунктуацией вставился за ~45 мс.**  
+Бесплатный 100% оффлайн голосовой ввод для macOS (Apple Silicon) на базе [`tinyasr`](https://github.com/dkaraush/tinyasr).
 
 [English](README.md) · **Русский** · [Для AI-агентов (`llms.txt`)](llms.txt)
 
-[![Скачать macOS DMG](https://img.shields.io/github/v/release/Oleg-Iakushev/dictor?label=Download%20macOS%20DMG&style=for-the-badge)](https://github.com/Oleg-Iakushev/dictor/releases/latest)
-[![Скачивания](https://img.shields.io/github/downloads/Oleg-Iakushev/dictor/total?label=Downloads&style=for-the-badge&color=success)](https://github.com/Oleg-Iakushev/dictor/releases)
-[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg?style=for-the-badge)](LICENSE)
-
-> Если Dictor сэкономил тебе время — поставь **⭐ Star** этому репозиторию, это лучшая поддержка проекта!
+[![Скачать macOS DMG](https://img.shields.io/github/v/release/Oleg-Iakushev/dictor?label=Download%20macOS%20DMG&style=for-the-badge&color=0A84FF)](https://github.com/Oleg-Iakushev/dictor/releases/latest)
+[![macOS 14+ Apple Silicon](https://img.shields.io/badge/macOS%2014%2B-Apple%20Silicon-111111?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/Oleg-Iakushev/dictor/releases/latest)
+[![GitHub Stars](https://img.shields.io/github/stars/Oleg-Iakushev/dictor?style=for-the-badge&color=F59E0B)](https://github.com/Oleg-Iakushev/dictor/stargazers)
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-2EA043?style=for-the-badge)](LICENSE)
 
 </div>
 
@@ -21,13 +20,13 @@
 
 ## Почему Dictor
 
-- **Молниеносный отклик (~45 мс после отпускания на Apple M3):** INT4-модель Zapformer (~36 МБ) работает нативно через ARM NEON / `i8mm` + Apple GCD на всех P-ядрах, а расшифровка идёт инкрементально *прямо пока ты говоришь*.
-- **100% оффлайн и приватно:** никаких облаков, ключей API, подписок и телеметрии. Модели вшиты прямо внутрь релизного `.dmg`.
-- **Русский, English, Українська** из коробки в одной модели (`en-ru-uk.tzf`), переключение в 1 клик в меню.
-- **Чистый Push-to-Talk без конфликтов:** `Правый ⌘` (по умолчанию), `Правый ⌥` или `Левый ⌃ + ⌥`. Случайный `Правый ⌘ + C` тихо отменяет запись и не ломает копирование; `Esc` отменяет запись.
-- **Глушит музыку и видео во время диктовки:** встроенный CoreAudio Mute выключает звук (YouTube, Spotify и т.д.) на время удержания клавиши и мгновенно возвращает его обратно.
-- **Не портит буфер обмена:** сохраняет и восстанавливает твой буфер после вставки (и не затирает, если ты успел скопировать что-то новое).
-- **Минимальный след:** нативный бинарник **1.3 МБ** (~80–105 МБ RAM вместе с моделью, идеально для 8 GB Mac), микрофон включается *только* пока зажата клавиша (AirPods не застревают в HFP).
+- **⚡ Молниеносный отклик (~45 мс на Apple M3):** INT4-модель Zapformer (~36 МБ) работает нативно через ARM NEON / `i8mm` + Apple GCD на всех P-ядрах, а расшифровка идёт *прямо пока ты говоришь*.
+- **🔒 100% оффлайн и бесплатно:** никаких облаков, ключей API, подписок и телеметрии. Модели вшиты прямо внутрь `.dmg`.
+- **🌍 3 языка диктовки + RU/EN интерфейс:** **Русский, English, Українська** из коробки в одной модели с автоматической пунктуацией (`tinypar`). Интерфейс сам подстраивается под язык macOS (и переключается в меню без перезапуска).
+- **⌨️ Push-to-Talk без конфликтов:** `Правый ⌘` (по умолчанию), `Правый ⌥` или `Левый ⌃ + ⌥`. Случайный `Правый ⌘ + C` тихо отменяет запись и не ломает копирование; `Esc` отменяет запись.
+- **🔇 Авто-мьют музыки и видео:** нативный CoreAudio Mute глушит YouTube/Spotify на время диктовки и возвращает звук в момент отпускания клавиши.
+- **📋 Бережный буфер обмена:** сохраняет и возвращает твой буфер обмена после вставки (даже при нескольких быстрых диктовках подряд).
+- **🎧 Дружелюбен к AirPods + автообновления в 1 клик:** микрофон включается *только* пока зажата клавиша (бинарник 1.3 МБ, ~90 МБ RAM). Подписанные EdDSA обновления через Sparkle прямо из меню.
 
 ---
 
@@ -35,20 +34,14 @@
 
 1. Скачай последний **`Dictor-vX.Y.Z-macOS-arm64.dmg`** из раздела [**Releases**](https://github.com/Oleg-Iakushev/dictor/releases/latest).
 2. Открой `.dmg` и перетащи **Dictor** в папку **Программы (`Applications`)**.
-3. Запусти **Dictor**.
-   - *Примечание про Gatekeeper:* приложение распространяется бесплатно без платной подписи Apple Developer ID. Если macOS предупредит о неизвестном разработчике — открой **Системные настройки -> Конфиденциальность и безопасность -> «Всё равно открыть»** (или выполни один раз в Терминале: `xattr -cr /Applications/Dictor.app`).
-4. В окне приветствия выдай два разрешения: **Микрофон** и **Универсальный доступ (Accessibility)**. Окно закроется само, как только оба доступа активны.
-5. Зажми **Правый `⌘`**, скажи фразу и отпусти!
+3. Запусти **Dictor** и пройди 2 шага настройки (**Микрофон** → **Универсальный доступ**).
+   - *Примечание про Gatekeeper:* приложение open-source с ad-hoc подписью. При первом запуске разреши его в **Системные настройки → Конфиденциальность и безопасность → «Всё равно открыть»** (или выполни один раз в Терминале: `xattr -cr /Applications/Dictor.app`).
+4. Зажми **Правый `⌘`**, скажи фразу и отпусти!
 
 ---
 
-## Windows
-
-Windows-версия (нативный Rust-бинарник `.exe` поверх `tinyasr` + Win32/WASAPI по единой спецификации [`docs/specs/dictor-spec.md`](docs/specs/dictor-spec.md)) — в разработке. См. [`windows/README.md`](windows/README.md).
-
----
-
-## Сборка из исходников (macOS)
+<details>
+<summary><strong>🛠️ Сборка из исходников и Windows</strong></summary>
 
 Требуются macOS 14+ (Apple Silicon), Swift 6+ (Command Line Tools) и Rust (`cargo`):
 
@@ -59,8 +52,12 @@ cd dictor/macos
 ./Scripts/build-tinyasr.sh        # Собрать статическую libtinyasr.a (зафиксированный коммит)
 ./Scripts/setup-models.sh         # Скачать en-ru-uk.tzf, silero_vad.onnx, tinypar.tpar
 swift run DictorTests             # Прогнать все тесты
-./Scripts/package-dmg.sh v1.0.0   # Собрать самодостаточный Dictor.dmg
+./Scripts/package-dmg.sh v1.4.0   # Собрать самодостаточный Dictor.dmg
 ```
+
+Windows-версия (нативный Rust-бинарник `.exe` поверх `tinyasr` + Win32/WASAPI по единой спецификации [`docs/specs/dictor-spec.md`](docs/specs/dictor-spec.md)) — в разработке. См. [`windows/README.md`](windows/README.md).
+
+</details>
 
 ---
 

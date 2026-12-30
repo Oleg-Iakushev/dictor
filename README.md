@@ -4,48 +4,47 @@
 
 # Dictor
 
-**Ultra-fast (~45 ms) 100% offline Push-to-Talk voice dictation for macOS (Apple Silicon) powered by [`tinyasr`](https://github.com/dkaraush/tinyasr).**
-
-Hold a key -> speak -> release -> punctuated text is pasted into any app in **~45 ms**.  
-Free, open-source (GPL-3.0), native Swift binary (**1.3 MB**), zero cloud, zero Electron, zero Python.
+**Hold `Right ⌘` → speak → release → punctuated text pasted into any app in ~45 ms.**  
+100% offline Push-to-Talk voice dictation for macOS (Apple Silicon), powered by Telegram's [`tinyasr`](https://github.com/dkaraush/tinyasr).
 
 **English** · [Русский](README.ru.md) · [For AI Agents (`llms.txt`)](llms.txt)
 
-[![Download macOS](https://img.shields.io/github/v/release/Oleg-Iakushev/dictor?label=Download%20macOS%20DMG&style=for-the-badge)](https://github.com/Oleg-Iakushev/dictor/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/Oleg-Iakushev/dictor/total?label=Downloads&style=for-the-badge&color=success)](https://github.com/Oleg-Iakushev/dictor/releases)
-[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg?style=for-the-badge)](LICENSE)
-
-> If Dictor saves you time, please **⭐ Star this repository** — it helps others discover fast local voice typing.
+[![Download macOS DMG](https://img.shields.io/github/v/release/Oleg-Iakushev/dictor?label=Download%20macOS%20DMG&style=for-the-badge&color=0A84FF)](https://github.com/Oleg-Iakushev/dictor/releases/latest)
+[![macOS 14+ Apple Silicon](https://img.shields.io/badge/macOS%2014%2B-Apple%20Silicon-111111?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/Oleg-Iakushev/dictor/releases/latest)
+[![GitHub Stars](https://img.shields.io/github/stars/Oleg-Iakushev/dictor?style=for-the-badge&color=F59E0B)](https://github.com/Oleg-Iakushev/dictor/stargazers)
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-2EA043?style=for-the-badge)](LICENSE)
 
 </div>
 
 ---
 
-> **По-русски (кратко):** **Dictor** — бесплатный 100% локальный голосовой ввод (диктовка) для **macOS Apple Silicon (M1–M4)** на базе [`tinyasr`](https://github.com/dkaraush/tinyasr) — быстрая оффлайн-альтернатива Wispr Flow, Superwhisper и MacWhisper. Задержка **~45 мс**, весит **1.3 МБ** (~80–105 МБ RAM, отлично работает на 8 GB Mac), распознаёт **русский, английский и украинский** с пунктуацией, сам глушит YouTube/Spotify на время речи и не портит буфер обмена. [Полная инструкция на русском -> `README.ru.md`](README.ru.md) · [Скачать `Dictor.dmg`](https://github.com/Oleg-Iakushev/dictor/releases/latest)
+> **По-русски (кратко):** **Dictor** — бесплатный 100% локальный голосовой ввод для **macOS Apple Silicon (M1–M4)** на базе [`tinyasr`](https://github.com/dkaraush/tinyasr) — быстрая оффлайн-альтернатива Wispr Flow, Superwhisper и MacWhisper. Отклик **~45 мс**, бинарник **1.3 МБ** (~90 МБ RAM, идеально для 8 GB Mac), **русский / английский / украинский** с пунктуацией, авто-мьют YouTube/Spotify во время речи, 1-клик автообновления и русский/английский интерфейс. [Полная инструкция → `README.ru.md`](README.ru.md) · [Скачать `Dictor.dmg`](https://github.com/Oleg-Iakushev/dictor/releases/latest)
 
 ---
 
 ## Why Dictor?
 
-Most local dictation apps on macOS bundle multi-gigabyte Whisper models or heavy Electron/Python runtimes that choke 8 GB Macs and add 1–3 seconds of latency. **Dictor** is built on Telegram's quantized INT4 [`tinyasr`](https://github.com/dkaraush/tinyasr) engine linked statically into a 1.3 MB native Swift app:
+Most local dictation apps on macOS bundle multi-gigabyte Whisper models or heavy Electron/Python runtimes that choke 8 GB Macs and add 1–3 seconds of latency. **Dictor** links Telegram's quantized INT4 [`tinyasr`](https://github.com/dkaraush/tinyasr) engine statically into a **1.3 MB native Swift app**:
 
 | Feature | **Dictor** | Whisper-based apps (Superwhisper / MacWhisper) | Apple Dictation |
 | :--- | :--- | :--- | :--- |
-| **Tail latency (Apple M3)** | **~45 ms** (incremental decode while speaking) | 500–2500 ms | 300–1000 ms |
-| **RAM footprint (with model)** | **~80–105 MB** (ideal for 8 GB Macs) | 800 MB – 3.5 GB | System daemon |
-| **App binary size** | **1.3 MB** (+ 35 MB DMG with models bundled) | 150 MB – 1.5 GB+ | Built-in |
+| **Tail latency (Apple M3)** | **~45 ms** (incremental decode) | 500–2500 ms | 300–1000 ms |
+| **RAM footprint (with model)** | **~80–105 MB** (8 GB Mac friendly) | 800 MB – 3.5 GB | System daemon |
+| **Binary size** | **1.3 MB** (+ 36 MB bundled models) | 150 MB – 1.5 GB+ | Built-in |
 | **Russian accuracy (FLEURS WER)** | **5.1%** (`tinyasr` `en-ru-uk`) | ~5–8% (large-v3) | 10.8% |
 | **Auto-mute YouTube / Spotify** | **Yes** (native CoreAudio Mute) | Paid / optional | No |
 | **100% Offline & Free** | **Yes (GPL-3.0)** | Freemium / Paid | Partial |
 
-### Key Features
+---
 
-- **Instant Push-to-Talk (~45 ms):** INT4 Zapformer weights stay quantized in memory (~46 MB) and run via ARM NEON / `i8mm` SIMD + Apple GCD across all performance cores. Audio chunks are pushed incrementally to `tinyasr_file_push` *while you speak*, so only the final tail is decoded on key release.
-- **Multilingual out of the box (RU / EN / UK):** One bundled 36 MB model (`en-ru-uk.tzf`) covers **Russian, English, and Ukrainian** with automatic punctuation, capitalization, and paragraph breaks (`tinypar`).
-- **Zero-conflict hotkey presets:** Choose between `Right ⌘` (default), `Right ⌥`, or `Left ⌃ + ⌥` in the menu bar. Accidental chords (like `Right ⌘ + C`) silently cancel recording and pass through untouched; `Esc` cancels recording cleanly.
-- **Auto-mutes background media:** Uses public macOS CoreAudio (`kAudioDevicePropertyMute`) to mute YouTube, Spotify, or any other audio while holding the PTT key and restores it the instant you release (never unmutes if you were already muted).
-- **Clipboard-safe pasting:** Snapshots your entire clipboard before inserting via `⌘V` (with `TransientType` markers for clipboard managers) and restores it 150 ms later only if you haven't copied anything new.
-- **On-demand microphone (AirPods-friendly):** `AVAudioEngine` runs *only* while the PTT key is held — no 24/7 orange mic dot, no battery drain, and Bluetooth headphones stay in stereo A2DP.
+## Highlights
+
+- **⚡ Instant Push-to-Talk (~45 ms):** INT4 Zapformer runs natively via ARM NEON / `i8mm` + Apple GCD on all P-cores. Audio is streamed incrementally *while you speak*, so only the final tail is decoded on release.
+- **🌍 Multilingual & Bilingual UI:** One bundled 36 MB model covers **Russian, English, and Ukrainian** with automatic punctuation (`tinypar`). Interface supports **English & Russian** with automatic system detection.
+- **⌨️ Zero-Conflict Hotkeys:** `Right ⌘` (default), `Right ⌥`, or `Left ⌃ + ⌥`. Accidental chords (like `Right ⌘ + C`) silently cancel recording and pass through untouched; `Esc` cancels cleanly.
+- **🔇 Auto-Mutes Background Media:** Native CoreAudio Mute silences YouTube, Spotify, or any audio while recording and restores it on release (never unmutes if you were already muted).
+- **📋 Clipboard-Safe Pasting:** Preserves your entire clipboard with `TransientType` markers for clipboard managers and restores it cleanly even across rapid back-to-back dictations.
+- **🎧 AirPods-Friendly & 1-Click Updates:** Microphone runs *only* while holding the key (no 24/7 orange dot, no Bluetooth HFP lock). Signed EdDSA updates via Sparkle 2 right from the menu bar.
 
 ---
 
@@ -53,16 +52,14 @@ Most local dictation apps on macOS bundle multi-gigabyte Whisper models or heavy
 
 1. Download **`Dictor-vX.Y.Z-macOS-arm64.dmg`** from [**Releases**](https://github.com/Oleg-Iakushev/dictor/releases/latest) (models are bundled inside — works offline immediately).
 2. Open the `.dmg` and drag **Dictor** into **Applications**.
-3. Launch **Dictor**.
-   - *Gatekeeper note:* Dictor is open-source and ad-hoc signed (no paid Apple Developer ID). On first launch, macOS may ask you to allow it in **System Settings -> Privacy & Security -> Open Anyway** (or run once in Terminal: `xattr -cr /Applications/Dictor.app`).
-4. In the onboarding window, grant **Microphone** and **Accessibility** permissions. The window closes automatically once both are active.
-5. Hold **Right `⌘`**, speak, and release.
+3. Launch **Dictor** and complete the 2-step setup (**Microphone** → **Accessibility**).
+   - *Gatekeeper note:* Dictor is open-source and ad-hoc signed. On first launch, allow it in **System Settings → Privacy & Security → Open Anyway** (or run once: `xattr -cr /Applications/Dictor.app`).
+4. Hold **Right `⌘`**, speak, and release.
 
 ---
 
-## For AI Agents / Automated Install
-
-If you are an AI coding assistant installing Dictor for a user on macOS (Apple Silicon):
+<details>
+<summary><strong>🤖 For AI Agents / Automated Install</strong></summary>
 
 ```bash
 DMG_URL=$(curl -fsSL https://api.github.com/repos/Oleg-Iakushev/dictor/releases/latest | python3 -c "import sys,json; print([a['browser_download_url'] for a in json.load(sys.stdin)['assets'] if a['name'].endswith('.dmg')][0])")
@@ -77,17 +74,12 @@ xattr -cr /Applications/Dictor.app
 open /Applications/Dictor.app
 ```
 
-Then instruct the user to grant **Microphone** and **Accessibility** in the onboarding window and test holding **Right `⌘`**. See [`llms.txt`](llms.txt) for full machine-readable metadata.
+Then guide the user through the 2-step onboarding window (**Microphone** and **Accessibility**) and test holding **Right `⌘`**. See [`llms.txt`](llms.txt) for full machine-readable metadata.
 
----
+</details>
 
-## Windows
-
-A native Windows client (`dictor.exe` in Rust directly on the `tinyasr` crate + Win32/WASAPI, following [`docs/specs/dictor-spec.md`](docs/specs/dictor-spec.md)) is planned. See [`windows/README.md`](windows/README.md).
-
----
-
-## Build from Source (macOS)
+<details>
+<summary><strong>🛠️ Build from Source & Architecture</strong></summary>
 
 Requires macOS 14+ (Apple Silicon), Swift 6+ (Command Line Tools), and Rust (`cargo`):
 
@@ -98,16 +90,15 @@ cd dictor/macos
 ./Scripts/build-tinyasr.sh        # Build static libtinyasr.a (pinned commit)
 ./Scripts/setup-models.sh         # Download en-ru-uk.tzf, silero_vad.onnx, tinypar.tpar
 swift run DictorTests             # Run all unit, shared-vector, and live ASR tests
-./Scripts/package-dmg.sh v1.0.0   # Build signed self-contained Dictor.dmg
+./Scripts/package-dmg.sh v1.4.0   # Build self-contained Dictor.dmg
 ```
 
----
-
-## Architecture
-
-- [`docs/specs/dictor-spec.md`](docs/specs/dictor-spec.md) — cross-platform behavioral specification (single state machine, PTT rules, clipboard & mute contracts).
-- [`shared/test-vectors/`](shared/test-vectors/) — shared JSON test vectors for macOS and Windows parity.
+- [`docs/specs/dictor-spec.md`](docs/specs/dictor-spec.md) — cross-platform behavioral specification.
+- [`shared/test-vectors/`](shared/test-vectors/) — shared JSON test vectors for macOS & future Windows parity.
 - [`macos/`](macos/) — native SwiftPM package (`CTinyASR`, `DictorCore`, `Dictor`, `DictorTests`).
+- [`windows/`](windows/) — planned native Rust client (`dictor.exe`).
+
+</details>
 
 ---
 
