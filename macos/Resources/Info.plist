@@ -3,7 +3,12 @@
 <plist version="1.0">
 <dict>
     <key>CFBundleDevelopmentRegion</key>
-    <string>ru</string>
+    <string>en</string>
+    <key>CFBundleLocalizations</key>
+    <array>
+        <string>en</string>
+        <string>ru</string>
+    </array>
     <key>CFBundleExecutable</key>
     <string>Dictor</string>
     <key>CFBundleIconFile</key>
@@ -25,7 +30,7 @@
     <key>LSUIElement</key>
     <true/>
     <key>NSMicrophoneUsageDescription</key>
-    <string>Dictor использует микрофон для 100% локального распознавания речи без отправки данных в интернет.</string>
+    <string>Dictor uses the microphone for 100% local offline speech recognition. Audio never leaves your Mac.</string>
     <key>SUFeedURL</key>
     <string>https://github.com/Oleg-Iakushev/dictor/releases/latest/download/appcast.xml</string>
     <key>SUPublicEDKey</key>

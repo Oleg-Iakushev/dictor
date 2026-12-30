@@ -55,6 +55,7 @@ struct DictorTestMain {
         allTests.append(contentsOf: textInserterTests())
         allTests.append(contentsOf: dictationControllerTests())
         allTests.append(contentsOf: outputMuterTests())
+        allTests.append(contentsOf: localizationTests())
 
         let selected = filter.map { f in allTests.filter { $0.name.localizedCaseInsensitiveContains(f) } } ?? allTests
         if selected.isEmpty {

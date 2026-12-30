@@ -6,60 +6,69 @@ final class OnboardingWindowController {
     static let repoURL = URL(string: "https://github.com/Oleg-Iakushev/dictor")!
 
     private let window: NSWindow
+    private let titleLabel: NSTextField
+    private let subtitleLabel: NSTextField
     private let micStatusLabel: NSTextField
     private let micButton: NSButton
     private let axStatusLabel: NSTextField
     private let axButton: NSButton
     private let footerLabel: NSTextField
+    private let starButton: NSButton
 
-    init() {
+    private var l10n: L10n
+    private var lastHasMicrophone = false
+    private var lastHasAccessibility = false
+
+    init(l10n: L10n) {
+        self.l10n = l10n
+
         window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 430, height: 278),
             styleMask: [.titled, .closable],
             backing: .buffered,
             defer: false
         )
-        window.title = "Настройка Dictor"
+        window.title = l10n.onboardingWindowTitle
         window.isReleasedWhenClosed = false
         window.center()
 
         let content = NSView(frame: window.contentView!.bounds)
         window.contentView = content
 
-        let title = NSTextField(labelWithString: "Два шага для старта Dictor")
-        title.font = .systemFont(ofSize: 16, weight: .semibold)
-        title.frame = NSRect(x: 24, y: 228, width: 382, height: 24)
-        content.addSubview(title)
+        titleLabel = NSTextField(labelWithString: l10n.onboardingTitle)
+        titleLabel.font = .systemFont(ofSize: 16, weight: .semibold)
+        titleLabel.frame = NSRect(x: 24, y: 228, width: 382, height: 24)
+        content.addSubview(titleLabel)
 
-        let subtitle = NSTextField(labelWithString: "100% локально на твоём Mac. Разрешения нужны только для записи голоса и вставки текста.")
-        subtitle.font = .systemFont(ofSize: 12)
-        subtitle.textColor = .secondaryLabelColor
-        subtitle.maximumNumberOfLines = 2
-        subtitle.lineBreakMode = .byWordWrapping
-        subtitle.frame = NSRect(x: 24, y: 190, width: 382, height: 34)
-        content.addSubview(subtitle)
+        subtitleLabel = NSTextField(labelWithString: l10n.onboardingSubtitle)
+        subtitleLabel.font = .systemFont(ofSize: 12)
+        subtitleLabel.textColor = .secondaryLabelColor
+        subtitleLabel.maximumNumberOfLines = 2
+        subtitleLabel.lineBreakMode = .byWordWrapping
+        subtitleLabel.frame = NSRect(x: 24, y: 190, width: 382, height: 34)
+        content.addSubview(subtitleLabel)
 
-        micStatusLabel = NSTextField(labelWithString: "⏳  1. Доступ к микрофону")
+        micStatusLabel = NSTextField(labelWithString: l10n.onboardingMicStep(granted: false))
         micStatusLabel.font = .systemFont(ofSize: 13, weight: .medium)
         micStatusLabel.frame = NSRect(x: 24, y: 150, width: 250, height: 22)
         content.addSubview(micStatusLabel)
 
-        micButton = NSButton(title: "Открыть", target: nil, action: nil)
+        micButton = NSButton(title: l10n.onboardingActionButton(granted: false), target: nil, action: nil)
         micButton.bezelStyle = .rounded
         micButton.frame = NSRect(x: 302, y: 145, width: 104, height: 28)
         content.addSubview(micButton)
 
-        axStatusLabel = NSTextField(labelWithString: "⏳  2. Универсальный доступ")
+        axStatusLabel = NSTextField(labelWithString: l10n.onboardingAccessibilityStep(granted: false))
         axStatusLabel.font = .systemFont(ofSize: 13, weight: .medium)
         axStatusLabel.frame = NSRect(x: 24, y: 108, width: 250, height: 22)
         content.addSubview(axStatusLabel)
 
-        axButton = NSButton(title: "Открыть", target: nil, action: nil)
+        axButton = NSButton(title: l10n.onboardingActionButton(granted: false), target: nil, action: nil)
         axButton.bezelStyle = .rounded
         axButton.frame = NSRect(x: 302, y: 103, width: 104, height: 28)
         content.addSubview(axButton)
 
-        footerLabel = NSTextField(labelWithString: "После обновления: если галочка Dictor уже стоит, выключи и включи её заново (или удали кнопкой «−» и добавь снова). Окно закроется само.")
+        footerLabel = NSTextField(labelWithString: l10n.onboardingFooter)
         footerLabel.font = .systemFont(ofSize: 11)
         footerLabel.textColor = .secondaryLabelColor
         footerLabel.maximumNumberOfLines = 3
@@ -67,11 +76,11 @@ final class OnboardingWindowController {
         footerLabel.frame = NSRect(x: 24, y: 44, width: 382, height: 48)
         content.addSubview(footerLabel)
 
-        let starButton = NSButton(title: "⭐ Поддержать проект звездой на GitHub", target: nil, action: nil)
+        starButton = NSButton(title: l10n.onboardingStarButton, target: nil, action: nil)
         starButton.isBordered = false
         starButton.font = .systemFont(ofSize: 11, weight: .medium)
         starButton.contentTintColor = .linkColor
-        starButton.frame = NSRect(x: 24, y: 12, width: 260, height: 20)
+        starButton.frame = NSRect(x: 24, y: 12, width: 300, height: 20)
         starButton.alignment = .left
         content.addSubview(starButton)
 
@@ -83,18 +92,34 @@ final class OnboardingWindowController {
         starButton.action = #selector(openGitHub)
     }
 
-    func update(hasMicrophone: Bool, hasAccessibility: Bool) {
-        micStatusLabel.stringValue = hasMicrophone ? "✅  1. Доступ к микрофону" : "⏳  1. Доступ к микрофону"
-        micButton.isEnabled = !hasMicrophone
-        micButton.title = hasMicrophone ? "Выдан" : "Открыть"
+    func apply(l10n: L10n) {
+        self.l10n = l10n
+        window.title = l10n.onboardingWindowTitle
+        titleLabel.stringValue = l10n.onboardingTitle
+        subtitleLabel.stringValue = l10n.onboardingSubtitle
+        footerLabel.stringValue = l10n.onboardingFooter
+        starButton.title = l10n.onboardingStarButton
+        renderPermissionRows(hasMicrophone: lastHasMicrophone, hasAccessibility: lastHasAccessibility)
+    }
 
-        axStatusLabel.stringValue = hasAccessibility ? "✅  2. Универсальный доступ" : "⏳  2. Универсальный доступ"
-        axButton.isEnabled = !hasAccessibility
-        axButton.title = hasAccessibility ? "Выдан" : "Открыть"
+    func update(hasMicrophone: Bool, hasAccessibility: Bool) {
+        lastHasMicrophone = hasMicrophone
+        lastHasAccessibility = hasAccessibility
+        renderPermissionRows(hasMicrophone: hasMicrophone, hasAccessibility: hasAccessibility)
 
         if hasMicrophone && hasAccessibility {
             window.orderOut(nil)
         }
+    }
+
+    private func renderPermissionRows(hasMicrophone: Bool, hasAccessibility: Bool) {
+        micStatusLabel.stringValue = l10n.onboardingMicStep(granted: hasMicrophone)
+        micButton.isEnabled = !hasMicrophone
+        micButton.title = l10n.onboardingActionButton(granted: hasMicrophone)
+
+        axStatusLabel.stringValue = l10n.onboardingAccessibilityStep(granted: hasAccessibility)
+        axButton.isEnabled = !hasAccessibility
+        axButton.title = l10n.onboardingActionButton(granted: hasAccessibility)
     }
 
     func show() {

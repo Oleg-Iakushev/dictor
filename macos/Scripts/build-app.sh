@@ -37,6 +37,11 @@ mkdir -p "$APP_DIR/Contents/MacOS" "$APP_DIR/Contents/Resources" "$APP_DIR/Conte
 cp "$ROOT_DIR/.build/release/Dictor" "$APP_DIR/Contents/MacOS/Dictor"
 cp "$ROOT_DIR/Resources/Info.plist" "$APP_DIR/Contents/Info.plist"
 cp "$ROOT_DIR/Resources/Dictor.icns" "$APP_DIR/Contents/Resources/Dictor.icns"
+for lproj in "$ROOT_DIR/Resources/"*.lproj; do
+    if [ -d "$lproj" ]; then
+        cp -R "$lproj" "$APP_DIR/Contents/Resources/"
+    fi
+done
 
 # Stamp SemVer version into Info.plist if --version looks like vX.Y.Z or X.Y.Z
 CLEAN_VERSION="${APP_VERSION#v}"

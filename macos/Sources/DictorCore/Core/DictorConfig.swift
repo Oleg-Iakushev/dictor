@@ -17,6 +17,19 @@ public enum DictorLanguage: String, CaseIterable, Equatable, Sendable {
     public var hudBadge: String {
         rawValue.uppercased()
     }
+
+    public static func defaultForSystem(preferredLanguages: [String] = Locale.preferredLanguages) -> DictorLanguage {
+        guard let first = preferredLanguages.first?.lowercased() else {
+            return .en
+        }
+        if first == "ru" || first.hasPrefix("ru-") || first.hasPrefix("ru_") {
+            return .ru
+        }
+        if first == "uk" || first.hasPrefix("uk-") || first.hasPrefix("uk_") {
+            return .uk
+        }
+        return .en
+    }
 }
 
 public enum HotkeyTrigger: String, CaseIterable, Equatable, Sendable {
@@ -24,11 +37,14 @@ public enum HotkeyTrigger: String, CaseIterable, Equatable, Sendable {
     case rightOption
     case leftControlOption
 
-    public var displayName: String {
-        switch self {
-        case .rightCommand: return "Правый ⌘"
-        case .rightOption: return "Правый ⌥"
-        case .leftControlOption: return "Левый ⌃ + ⌥"
+    public func displayName(for locale: AppLocale) -> String {
+        switch (self, locale) {
+        case (.rightCommand, .ru): return "Правый ⌘"
+        case (.rightOption, .ru): return "Правый ⌥"
+        case (.leftControlOption, .ru): return "Левый ⌃ + ⌥"
+        case (.rightCommand, .en): return "Right ⌘"
+        case (.rightOption, .en): return "Right ⌥"
+        case (.leftControlOption, .en): return "Left ⌃ + ⌥"
         }
     }
 

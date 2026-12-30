@@ -7,8 +7,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private static let muteKey = "muteWhileRecording"
     private static let languageKey = "dictorLanguage"
     private static let triggerKey = "hotkeyTrigger"
+    private static let appLanguageKey = "appLanguage"
 
     private let controller = DictationController()
+    private var appLanguage: AppLanguagePreference = .auto
+    private var l10n: L10n = L10n.resolved(preference: .auto)
     private var updaterController: SPUStandardUpdaterController?
     private var menuBar: MenuBarController?
     private var hud: RecordingHUD?
@@ -26,8 +29,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let defaults = UserDefaults.standard
         let muteEnabled = defaults.object(forKey: Self.muteKey) as? Bool ?? true
-        let language = defaults.string(forKey: Self.languageKey).flatMap(DictorLanguage.init) ?? .ru
+        let language = defaults.string(forKey: Self.languageKey).flatMap(DictorLanguage.init) ?? DictorLanguage.defaultForSystem()
         let trigger = defaults.string(forKey: Self.triggerKey).flatMap(HotkeyTrigger.init) ?? .rightCommand
+        let savedAppLang = defaults.string(forKey: Self.appLanguageKey).flatMap(AppLanguagePreference.init) ?? .auto
+        self.appLanguage = savedAppLang
+        self.l10n = L10n.resolved(preference: savedAppLang)
 
         controller.muteWhileRecording = muteEnabled
         controller.language = language
@@ -36,10 +42,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let hud = RecordingHUD()
         self.hud = hud
 
-        let onboarding = OnboardingWindowController()
+        let onboarding = OnboardingWindowController(l10n: l10n)
         self.onboarding = onboarding
 
         let menuBar = MenuBarController(
+            l10n: l10n,
+            appLanguage: savedAppLang,
             language: language,
             trigger: trigger,
             muteWhileRecording: muteEnabled,
@@ -56,6 +64,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 UserDefaults.standard.set(newTrigger.rawValue, forKey: Self.triggerKey)
                 self?.controller.hotkeyTrigger = newTrigger
                 self?.refreshPermissionsUI(showOnboardingIfMissing: false)
+            },
+            onSelectAppLanguage: { [weak self] pref in
+                guard let self else { return }
+                UserDefaults.standard.set(pref.rawValue, forKey: Self.appLanguageKey)
+                self.appLanguage = pref
+                let updated = L10n.resolved(preference: pref)
+                self.l10n = updated
+                self.menuBar?.apply(l10n: updated, appLanguage: pref)
+                self.onboarding?.apply(l10n: updated)
+                self.refreshPermissionsUI(showOnboardingIfMissing: false)
             },
             onToggleMuteWhileRecording: { [weak self] enabled in
                 UserDefaults.standard.set(enabled, forKey: Self.muteKey)
