@@ -22,6 +22,10 @@
 
 ---
 
+![Dictor macOS UI — Native Menu Bar, 2-Step Onboarding, and Floating Recording HUD](docs/assets/showcase-en.png)
+
+---
+
 ## Why Dictor?
 
 Most local dictation apps on macOS bundle multi-gigabyte Whisper models or heavy Electron/Python runtimes that choke 8 GB Macs and add 1–3 seconds of latency. **Dictor** links Telegram's quantized INT4 [`tinyasr`](https://github.com/dkaraush/tinyasr) engine statically into a **1.3 MB native Swift app**:
