@@ -219,6 +219,17 @@ public struct L10n: Equatable, Sendable {
         }
     }
 
+    public func onboardingMicButton(state: MicPermissionState) -> String {
+        switch (state, locale) {
+        case (.notDetermined, .ru): return "Разрешить"
+        case (.notDetermined, .en): return "Allow"
+        case (.denied, .ru): return "Открыть"
+        case (.denied, .en): return "Open"
+        case (.granted, .ru): return "Выдан"
+        case (.granted, .en): return "Granted"
+        }
+    }
+
     public func onboardingActionButton(granted: Bool) -> String {
         switch locale {
         case .ru: return granted ? "Выдан" : "Открыть"

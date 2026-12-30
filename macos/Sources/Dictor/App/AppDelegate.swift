@@ -18,6 +18,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var hud: RecordingHUD?
     private var onboarding: OnboardingWindowController?
     private var permissionTimer: Timer?
+    private var didPromptAccessibilityThisSession = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         if Bundle.main.bundleURL.pathExtension == "app" {
@@ -43,7 +44,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let hud = RecordingHUD()
         self.hud = hud
 
-        let onboarding = OnboardingWindowController(l10n: l10n)
+        let onboarding = OnboardingWindowController(
+            l10n: l10n,
+            onTapMicrophone: { [weak self] in
+                self?.handleOnboardingMicrophoneTap()
+            },
+            onTapAccessibility: { [weak self] in
+                self?.handleOnboardingAccessibilityTap()
+            }
+        )
         self.onboarding = onboarding
 
         let menuBar = MenuBarController(
@@ -99,19 +108,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         resetStaleTCCIfUpdated(defaults: defaults)
 
-        if Permissions.microphoneStatus() == .notDetermined {
-            Task { @MainActor [weak self] in
-                _ = await Permissions.requestMicrophone()
-                self?.refreshPermissionsUI(showOnboardingIfMissing: false)
-            }
-        }
-
-        let hasAX = Permissions.isAccessibilityTrusted(prompt: true)
-        let hasMic = Permissions.microphoneStatus() == .authorized
+        let setupState = Permissions.currentSetupState()
         controller.start()
-        refreshPermissionsUI(showOnboardingIfMissing: !hasAX || !hasMic)
+        refreshPermissionsUI(showOnboardingIfMissing: !setupState.isComplete)
 
-        if !hasAX || !controller.hotkeyActive || !hasMic {
+        if !setupState.isComplete || !controller.hotkeyActive {
             startPermissionPolling()
         }
     }
@@ -154,33 +155,56 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    private func handleOnboardingMicrophoneTap() {
+        switch Permissions.currentSetupState().microphone {
+        case .notDetermined:
+            Task { @MainActor [weak self] in
+                _ = await Permissions.requestMicrophone()
+                self?.refreshPermissionsUI(showOnboardingIfMissing: true)
+            }
+        case .denied:
+            Permissions.openMicrophoneSettings()
+        case .granted:
+            break
+        }
+    }
+
+    private func handleOnboardingAccessibilityTap() {
+        if !didPromptAccessibilityThisSession {
+            didPromptAccessibilityThisSession = true
+            _ = Permissions.isAccessibilityTrusted(prompt: true)
+        } else {
+            Permissions.openAccessibilitySettings()
+        }
+        refreshPermissionsUI(showOnboardingIfMissing: false)
+    }
+
     private func refreshPermissionsUI(showOnboardingIfMissing: Bool) {
-        let hasAX = Permissions.isAccessibilityTrusted(prompt: false)
-        let hasMic = Permissions.microphoneStatus() == .authorized
+        let setupState = Permissions.currentSetupState()
         menuBar?.update(
             state: controller.state,
             language: controller.language,
             trigger: controller.hotkeyTrigger,
-            hasAccessibility: hasAX,
-            hasMicrophone: hasMic
+            hasAccessibility: setupState.hasAccessibility,
+            hasMicrophone: setupState.hasMicrophone
         )
-        onboarding?.update(hasMicrophone: hasMic, hasAccessibility: hasAX)
-        if showOnboardingIfMissing && (!hasAX || !hasMic) {
+        onboarding?.update(state: setupState)
+        if showOnboardingIfMissing && !setupState.isComplete {
             onboarding?.show()
         }
     }
 
     private func startPermissionPolling() {
         permissionTimer?.invalidate()
-        permissionTimer = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: true) { [weak self] _ in
+        permissionTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
             Task { @MainActor [weak self] in
                 guard let self else { return }
-                let hasAX = Permissions.isAccessibilityTrusted(prompt: false)
-                if hasAX && !self.controller.hotkeyActive {
+                let setupState = Permissions.currentSetupState()
+                if setupState.hasAccessibility && !self.controller.hotkeyActive {
                     _ = self.controller.startHotkeyMonitor()
                 }
                 self.refreshPermissionsUI(showOnboardingIfMissing: false)
-                if hasAX && self.controller.hotkeyActive && Permissions.microphoneStatus() == .authorized {
+                if setupState.isComplete && self.controller.hotkeyActive {
                     self.permissionTimer?.invalidate()
                     self.permissionTimer = nil
                 }

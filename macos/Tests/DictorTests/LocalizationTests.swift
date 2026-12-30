@@ -55,6 +55,9 @@ func localizationTests() -> [TestCase] {
                 ("onboardingAXStep(true)", en.onboardingAccessibilityStep(granted: true), ru.onboardingAccessibilityStep(granted: true)),
                 ("onboardingAction(false)", en.onboardingActionButton(granted: false), ru.onboardingActionButton(granted: false)),
                 ("onboardingAction(true)", en.onboardingActionButton(granted: true), ru.onboardingActionButton(granted: true)),
+                ("onboardingMicButton(notDetermined)", en.onboardingMicButton(state: .notDetermined), ru.onboardingMicButton(state: .notDetermined)),
+                ("onboardingMicButton(denied)", en.onboardingMicButton(state: .denied), ru.onboardingMicButton(state: .denied)),
+                ("onboardingMicButton(granted)", en.onboardingMicButton(state: .granted), ru.onboardingMicButton(state: .granted)),
                 ("onboardingFooter", en.onboardingFooter, ru.onboardingFooter),
                 ("onboardingStarButton", en.onboardingStarButton, ru.onboardingStarButton)
             ]

@@ -61,6 +61,23 @@ func permissionsTests() -> [TestCase] {
                 microphoneStatus: .authorized
             )
             try expectEqual(decision, TCCResetDecision(resetAccessibility: true, resetMicrophone: false))
+        },
+        TestCase(name: "PermissionsTests.setupStateDrivesGuidedOnboardingSteps") {
+            let s1 = PermissionSetupState(microphoneStatus: .notDetermined, hasAccessibility: false)
+            try expectEqual(s1.activeStep, .microphone(.notDetermined))
+            try expectEqual(s1.isComplete, false)
+
+            let s2 = PermissionSetupState(microphoneStatus: .denied, hasAccessibility: false)
+            try expectEqual(s2.activeStep, .microphone(.denied))
+            try expectEqual(s2.isComplete, false)
+
+            let s3 = PermissionSetupState(microphoneStatus: .authorized, hasAccessibility: false)
+            try expectEqual(s3.activeStep, .accessibility)
+            try expectEqual(s3.isComplete, false)
+
+            let s4 = PermissionSetupState(microphoneStatus: .authorized, hasAccessibility: true)
+            try expectEqual(s4.activeStep, .complete)
+            try expectEqual(s4.isComplete, true)
         }
     ]
 }

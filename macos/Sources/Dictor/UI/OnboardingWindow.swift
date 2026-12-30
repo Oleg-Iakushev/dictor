@@ -15,12 +15,20 @@ final class OnboardingWindowController {
     private let footerLabel: NSTextField
     private let starButton: NSButton
 
-    private var l10n: L10n
-    private var lastHasMicrophone = false
-    private var lastHasAccessibility = false
+    private let onTapMicrophone: () -> Void
+    private let onTapAccessibility: () -> Void
 
-    init(l10n: L10n) {
+    private var l10n: L10n
+    private var lastState = PermissionSetupState(microphone: .notDetermined, hasAccessibility: false)
+
+    init(
+        l10n: L10n,
+        onTapMicrophone: @escaping () -> Void,
+        onTapAccessibility: @escaping () -> Void
+    ) {
         self.l10n = l10n
+        self.onTapMicrophone = onTapMicrophone
+        self.onTapAccessibility = onTapAccessibility
 
         window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 430, height: 278),
@@ -30,6 +38,8 @@ final class OnboardingWindowController {
         )
         window.title = l10n.onboardingWindowTitle
         window.isReleasedWhenClosed = false
+        window.level = .floating
+        window.collectionBehavior = [.moveToActiveSpace]
         window.center()
 
         let content = NSView(frame: window.contentView!.bounds)
@@ -53,9 +63,9 @@ final class OnboardingWindowController {
         micStatusLabel.frame = NSRect(x: 24, y: 150, width: 250, height: 22)
         content.addSubview(micStatusLabel)
 
-        micButton = NSButton(title: l10n.onboardingActionButton(granted: false), target: nil, action: nil)
+        micButton = NSButton(title: l10n.onboardingMicButton(state: .notDetermined), target: nil, action: nil)
         micButton.bezelStyle = .rounded
-        micButton.frame = NSRect(x: 302, y: 145, width: 104, height: 28)
+        micButton.frame = NSRect(x: 294, y: 145, width: 112, height: 28)
         content.addSubview(micButton)
 
         axStatusLabel = NSTextField(labelWithString: l10n.onboardingAccessibilityStep(granted: false))
@@ -65,7 +75,7 @@ final class OnboardingWindowController {
 
         axButton = NSButton(title: l10n.onboardingActionButton(granted: false), target: nil, action: nil)
         axButton.bezelStyle = .rounded
-        axButton.frame = NSRect(x: 302, y: 103, width: 104, height: 28)
+        axButton.frame = NSRect(x: 294, y: 103, width: 112, height: 28)
         content.addSubview(axButton)
 
         footerLabel = NSTextField(labelWithString: l10n.onboardingFooter)
@@ -85,9 +95,9 @@ final class OnboardingWindowController {
         content.addSubview(starButton)
 
         micButton.target = self
-        micButton.action = #selector(openMic)
+        micButton.action = #selector(handleMicTap)
         axButton.target = self
-        axButton.action = #selector(openAX)
+        axButton.action = #selector(handleAccessibilityTap)
         starButton.target = self
         starButton.action = #selector(openGitHub)
     }
@@ -99,27 +109,38 @@ final class OnboardingWindowController {
         subtitleLabel.stringValue = l10n.onboardingSubtitle
         footerLabel.stringValue = l10n.onboardingFooter
         starButton.title = l10n.onboardingStarButton
-        renderPermissionRows(hasMicrophone: lastHasMicrophone, hasAccessibility: lastHasAccessibility)
+        render(state: lastState)
     }
 
-    func update(hasMicrophone: Bool, hasAccessibility: Bool) {
-        lastHasMicrophone = hasMicrophone
-        lastHasAccessibility = hasAccessibility
-        renderPermissionRows(hasMicrophone: hasMicrophone, hasAccessibility: hasAccessibility)
+    func update(state: PermissionSetupState) {
+        lastState = state
+        render(state: state)
 
-        if hasMicrophone && hasAccessibility {
+        if state.isComplete {
             window.orderOut(nil)
         }
     }
 
-    private func renderPermissionRows(hasMicrophone: Bool, hasAccessibility: Bool) {
-        micStatusLabel.stringValue = l10n.onboardingMicStep(granted: hasMicrophone)
-        micButton.isEnabled = !hasMicrophone
-        micButton.title = l10n.onboardingActionButton(granted: hasMicrophone)
+    private func render(state: PermissionSetupState) {
+        micStatusLabel.stringValue = l10n.onboardingMicStep(granted: state.hasMicrophone)
+        micButton.isEnabled = !state.hasMicrophone
+        micButton.title = l10n.onboardingMicButton(state: state.microphone)
 
-        axStatusLabel.stringValue = l10n.onboardingAccessibilityStep(granted: hasAccessibility)
-        axButton.isEnabled = !hasAccessibility
-        axButton.title = l10n.onboardingActionButton(granted: hasAccessibility)
+        axStatusLabel.stringValue = l10n.onboardingAccessibilityStep(granted: state.hasAccessibility)
+        axButton.isEnabled = !state.hasAccessibility
+        axButton.title = l10n.onboardingActionButton(granted: state.hasAccessibility)
+
+        switch state.activeStep {
+        case .microphone:
+            micButton.keyEquivalent = "\r"
+            axButton.keyEquivalent = ""
+        case .accessibility:
+            micButton.keyEquivalent = ""
+            axButton.keyEquivalent = "\r"
+        case .complete:
+            micButton.keyEquivalent = ""
+            axButton.keyEquivalent = ""
+        }
     }
 
     func show() {
@@ -131,12 +152,12 @@ final class OnboardingWindowController {
         window.orderOut(nil)
     }
 
-    @objc private func openMic() {
-        Permissions.openMicrophoneSettings()
+    @objc private func handleMicTap() {
+        onTapMicrophone()
     }
 
-    @objc private func openAX() {
-        Permissions.openAccessibilitySettings()
+    @objc private func handleAccessibilityTap() {
+        onTapAccessibility()
     }
 
     @objc private func openGitHub() {

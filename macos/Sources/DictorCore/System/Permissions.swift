@@ -3,6 +3,64 @@ import ApplicationServices
 import AVFoundation
 import Foundation
 
+public enum MicPermissionState: Equatable, Sendable {
+    case notDetermined
+    case denied
+    case granted
+
+    public init(status: AVAuthorizationStatus) {
+        switch status {
+        case .authorized:
+            self = .granted
+        case .notDetermined:
+            self = .notDetermined
+        case .denied, .restricted:
+            self = .denied
+        @unknown default:
+            self = .denied
+        }
+    }
+}
+
+public enum OnboardingStep: Equatable, Sendable {
+    case microphone(MicPermissionState)
+    case accessibility
+    case complete
+}
+
+public struct PermissionSetupState: Equatable, Sendable {
+    public let microphone: MicPermissionState
+    public let hasAccessibility: Bool
+
+    public init(microphone: MicPermissionState, hasAccessibility: Bool) {
+        self.microphone = microphone
+        self.hasAccessibility = hasAccessibility
+    }
+
+    public init(microphoneStatus: AVAuthorizationStatus, hasAccessibility: Bool) {
+        self.microphone = MicPermissionState(status: microphoneStatus)
+        self.hasAccessibility = hasAccessibility
+    }
+
+    public var hasMicrophone: Bool {
+        microphone == .granted
+    }
+
+    public var isComplete: Bool {
+        hasMicrophone && hasAccessibility
+    }
+
+    public var activeStep: OnboardingStep {
+        if !hasMicrophone {
+            return .microphone(microphone)
+        }
+        if !hasAccessibility {
+            return .accessibility
+        }
+        return .complete
+    }
+}
+
 public struct TCCResetDecision: Equatable, Sendable {
     public let resetAccessibility: Bool
     public let resetMicrophone: Bool
@@ -14,6 +72,13 @@ public struct TCCResetDecision: Equatable, Sendable {
 }
 
 public enum Permissions {
+    public static func currentSetupState() -> PermissionSetupState {
+        PermissionSetupState(
+            microphoneStatus: microphoneStatus(),
+            hasAccessibility: isAccessibilityTrusted(prompt: false)
+        )
+    }
+
     public static func isAccessibilityTrusted(prompt: Bool = false) -> Bool {
         let options = ["AXTrustedCheckOptionPrompt": prompt] as CFDictionary
         return AXIsProcessTrustedWithOptions(options)
