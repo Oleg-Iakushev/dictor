@@ -109,7 +109,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         resetStaleTCCIfUpdated(defaults: defaults)
 
         let setupState = Permissions.currentSetupState()
-        controller.start()
+        controller.start(startHotkey: setupState.hasAccessibility)
         refreshPermissionsUI(showOnboardingIfMissing: !setupState.isComplete)
 
         if !setupState.isComplete || !controller.hotkeyActive {

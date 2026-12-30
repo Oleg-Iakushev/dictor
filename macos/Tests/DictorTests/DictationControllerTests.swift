@@ -102,6 +102,7 @@ private final class MockAudio: AudioCapturing, @unchecked Sendable {
 }
 
 private final class MockHotkey: HotkeyMonitoring, @unchecked Sendable {
+    var startCount = 0
     var isRecording: (@Sendable () -> Bool)?
     var onStart: (@Sendable () -> Void)?
     var onEnd: (@Sendable () -> Void)?
@@ -114,6 +115,7 @@ private final class MockHotkey: HotkeyMonitoring, @unchecked Sendable {
         onPressEnd: @escaping @Sendable () -> Void,
         onCancel: @escaping @Sendable () -> Void
     ) -> Bool {
+        startCount += 1
         self.isRecording = isRecording
         self.onStart = onPressStart
         self.onEnd = onPressEnd
@@ -341,6 +343,33 @@ func dictationControllerTests() -> [TestCase] {
             try expectEqual(muter.muteCount, 2)
             hotkey.onCancel?()
             try await waitUntil { controller.state == .ready }
+        },
+        TestCase(name: "DictationControllerTests.startWithoutHotkeyDoesNotCreateEventTap") {
+            let asr = MockASR()
+            let audio = MockAudio()
+            let hotkey = MockHotkey()
+            let inserter = MockInserter()
+            let muter = MockMuter()
+
+            let controller = await MainActor.run {
+                DictationController(
+                    asr: asr,
+                    audio: audio,
+                    hotkey: hotkey,
+                    inserter: inserter,
+                    outputMuter: muter
+                )
+            }
+
+            await MainActor.run { controller.start(startHotkey: false) }
+            try await waitUntil { controller.state == .ready }
+            let activeBefore = await MainActor.run { controller.hotkeyActive }
+            try expectEqual(activeBefore, false)
+            try expectEqual(hotkey.startCount, 0)
+
+            let started = await MainActor.run { controller.startHotkeyMonitor() }
+            try expectEqual(started, true)
+            try expectEqual(hotkey.startCount, 1)
         }
     ]
 }

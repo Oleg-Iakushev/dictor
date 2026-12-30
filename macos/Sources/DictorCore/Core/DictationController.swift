@@ -65,8 +65,10 @@ public final class DictationController {
         self.now = now
     }
 
-    public func start() {
-        _ = startHotkeyMonitor()
+    public func start(startHotkey: Bool = true) {
+        if startHotkey {
+            _ = startHotkeyMonitor()
+        }
         loadModelsAsync()
     }
 
