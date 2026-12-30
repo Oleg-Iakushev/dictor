@@ -8,6 +8,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private static let languageKey = "dictorLanguage"
     private static let triggerKey = "hotkeyTrigger"
     private static let appLanguageKey = "appLanguage"
+    private static let buildFingerprintKey = "lastLaunchedBuildFingerprint"
 
     private let controller = DictationController()
     private var appLanguage: AppLanguagePreference = .auto
@@ -96,6 +97,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.hud?.updateLevel(level)
         }
 
+        resetStaleTCCIfUpdated(defaults: defaults)
+
         if Permissions.microphoneStatus() == .notDetermined {
             Task { @MainActor [weak self] in
                 _ = await Permissions.requestMicrophone()
@@ -117,6 +120,38 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         permissionTimer?.invalidate()
         permissionTimer = nil
         controller.stop()
+    }
+
+    private func resetStaleTCCIfUpdated(defaults: UserDefaults) {
+        guard Bundle.main.bundleURL.pathExtension == "app",
+              let bundleID = Bundle.main.bundleIdentifier, !bundleID.isEmpty else {
+            return
+        }
+
+        let previousFingerprint = defaults.string(forKey: Self.buildFingerprintKey)
+        let hasPriorLaunch =
+            defaults.object(forKey: Self.languageKey) != nil
+            || defaults.object(forKey: Self.triggerKey) != nil
+            || defaults.object(forKey: Self.muteKey) != nil
+            || defaults.object(forKey: "SUHasLaunchedBefore") != nil
+        let currentFingerprint = Permissions.currentBuildFingerprint()
+
+        let decision = Permissions.decideStaleTCCReset(
+            previousFingerprint: previousFingerprint,
+            hasPriorAppLaunch: hasPriorLaunch,
+            currentFingerprint: currentFingerprint,
+            hasAccessibility: Permissions.isAccessibilityTrusted(prompt: false),
+            microphoneStatus: Permissions.microphoneStatus()
+        )
+
+        defaults.set(currentFingerprint, forKey: Self.buildFingerprintKey)
+
+        if decision.resetAccessibility {
+            Permissions.resetTCC(service: "Accessibility", bundleIdentifier: bundleID)
+        }
+        if decision.resetMicrophone {
+            Permissions.resetTCC(service: "Microphone", bundleIdentifier: bundleID)
+        }
     }
 
     private func refreshPermissionsUI(showOnboardingIfMissing: Bool) {

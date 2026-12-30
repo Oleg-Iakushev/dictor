@@ -228,8 +228,8 @@ public struct L10n: Equatable, Sendable {
 
     public var onboardingFooter: String {
         switch locale {
-        case .ru: return "После обновления: если галочка Dictor уже стоит, выключи и включи её заново (или удали кнопкой «−» и добавь снова). Окно закроется само."
-        case .en: return "After an update: if Dictor is already checked, toggle it off and back on (or remove it with “−” and re-add). This window closes automatically."
+        case .ru: return "После обновления Dictor сам очищает старую запись — просто включи тумблер в настройках. Окно закроется само."
+        case .en: return "After an update, Dictor clears the old entry automatically — just toggle it on in Settings. This window closes automatically."
         }
     }
 
