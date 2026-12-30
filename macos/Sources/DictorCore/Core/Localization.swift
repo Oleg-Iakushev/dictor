@@ -173,7 +173,25 @@ public struct L10n: Equatable, Sendable {
         }
     }
 
-    public func statusError(_ message: String) -> String {
+    public func errorMessage(_ error: DictorError) -> String {
+        switch (error, locale) {
+        case (.missingModelFile(let name), .ru):
+            return "Не найден файл модели: \(name)"
+        case (.missingModelFile(let name), .en):
+            return "Missing model file: \(name)"
+        case (.modelLoadFailed(let reason), .ru):
+            return "Не удалось загрузить модель: \(reason)"
+        case (.modelLoadFailed(let reason), .en):
+            return "Failed to load model: \(reason)"
+        case (.unexpected(let message), .ru):
+            return message
+        case (.unexpected(let message), .en):
+            return message
+        }
+    }
+
+    public func statusError(_ error: DictorError) -> String {
+        let message = errorMessage(error)
         switch locale {
         case .ru: return "Ошибка: \(message)"
         case .en: return "Error: \(message)"

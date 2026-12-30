@@ -3,7 +3,7 @@ import DictorCore
 import ServiceManagement
 
 @MainActor
-final class MenuBarController: NSObject {
+final class MenuBarController: NSObject, NSMenuDelegate {
     private let statusItem: NSStatusItem
     private let statusMenuItem: NSMenuItem
     private let setupMenuItem: NSMenuItem
@@ -21,6 +21,7 @@ final class MenuBarController: NSObject {
     private var uiLanguageItems: [AppLanguagePreference: NSMenuItem] = [:]
 
     private var l10n: L10n
+    private let onMenuWillOpen: () -> Void
     private let onOpenOnboarding: () -> Void
     private let onReload: () -> Void
     private let onSelectLanguage: (DictorLanguage) -> Void
@@ -36,6 +37,7 @@ final class MenuBarController: NSObject {
         language: DictorLanguage,
         trigger: HotkeyTrigger,
         muteWhileRecording: Bool,
+        onMenuWillOpen: @escaping () -> Void,
         onOpenOnboarding: @escaping () -> Void,
         onReload: @escaping () -> Void,
         onSelectLanguage: @escaping (DictorLanguage) -> Void,
@@ -46,6 +48,7 @@ final class MenuBarController: NSObject {
         onQuit: @escaping () -> Void
     ) {
         self.l10n = l10n
+        self.onMenuWillOpen = onMenuWillOpen
         self.onOpenOnboarding = onOpenOnboarding
         self.onReload = onReload
         self.onSelectLanguage = onSelectLanguage
@@ -88,6 +91,7 @@ final class MenuBarController: NSObject {
         quitMenuItem.action = #selector(handleQuit)
 
         let menu = NSMenu()
+        menu.delegate = self
         statusMenuItem.isEnabled = false
         menu.addItem(statusMenuItem)
         menu.addItem(setupMenuItem)
@@ -209,9 +213,9 @@ final class MenuBarController: NSObject {
             iconImage = Self.sfSymbol("ellipsis.circle")
             statusMenuItem.title = l10n.statusFinalizing
             reloadMenuItem.isHidden = true
-        case .error(let msg):
+        case .error(let err):
             iconImage = Self.sfSymbol("exclamationmark.triangle")
-            statusMenuItem.title = l10n.statusError(msg)
+            statusMenuItem.title = l10n.statusError(err)
             reloadMenuItem.isHidden = false
         }
 
@@ -314,6 +318,11 @@ final class MenuBarController: NSObject {
 
     @objc private func handleQuit() {
         onQuit()
+    }
+
+    func menuWillOpen(_ menu: NSMenu) {
+        updateLaunchAtLoginCheckmark()
+        onMenuWillOpen()
     }
 
     private func updateLaunchAtLoginCheckmark() {

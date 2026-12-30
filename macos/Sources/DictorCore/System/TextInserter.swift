@@ -18,9 +18,12 @@ public final class PasteboardTextInserter: TextInserting {
     private let restoreDelay: TimeInterval
     private let postPaste: @MainActor () -> Void
 
+    private var pendingRestoreTask: Task<Void, Never>?
+    private var pendingOriginalSnapshot: [[(NSPasteboard.PasteboardType, Data)]]?
+
     public init(
         pasteboard: NSPasteboard = .general,
-        restoreDelay: TimeInterval = 0.15,
+        restoreDelay: TimeInterval = 0.35,
         postPaste: (@MainActor () -> Void)? = nil
     ) {
         self.pasteboard = pasteboard
@@ -31,7 +34,12 @@ public final class PasteboardTextInserter: TextInserting {
     public func insert(_ text: String) {
         guard !text.isEmpty else { return }
 
-        let savedItems = snapshot(pasteboard)
+        if let existingTask = pendingRestoreTask {
+            existingTask.cancel()
+            pendingRestoreTask = nil
+        } else {
+            pendingOriginalSnapshot = snapshot(pasteboard)
+        }
 
         pasteboard.clearContents()
         let item = NSPasteboardItem()
@@ -44,10 +52,15 @@ public final class PasteboardTextInserter: TextInserting {
         postPaste()
 
         let delayNs = UInt64(max(restoreDelay, 0.01) * 1_000_000_000)
-        Task { @MainActor [pasteboard] in
+        let originalToRestore = pendingOriginalSnapshot ?? []
+        let pb = pasteboard
+        pendingRestoreTask = Task { @MainActor [weak self] in
             try? await Task.sleep(nanoseconds: delayNs)
-            guard pasteboard.changeCount == writtenChangeCount else { return }
-            Self.restore(savedItems, to: pasteboard)
+            guard !Task.isCancelled else { return }
+            self?.pendingRestoreTask = nil
+            self?.pendingOriginalSnapshot = nil
+            guard pb.changeCount == writtenChangeCount else { return }
+            Self.restore(originalToRestore, to: pb)
         }
     }
 
@@ -75,7 +88,7 @@ public final class PasteboardTextInserter: TextInserting {
     }
 
     private static func sendCommandV() {
-        let source = CGEventSource(stateID: .hidSystemState)
+        let source = CGEventSource(stateID: .privateState)
         guard let down = CGEvent(keyboardEventSource: source, virtualKey: keyCodeV, keyDown: true),
               let up = CGEvent(keyboardEventSource: source, virtualKey: keyCodeV, keyDown: false) else {
             return

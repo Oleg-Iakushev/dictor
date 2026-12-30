@@ -85,6 +85,7 @@ private final class MockAudio: AudioCapturing, @unchecked Sendable {
     var onSamples: (@Sendable ([Float]) -> Void)?
     var startCount = 0
     var stopCount = 0
+    var lastStopFlush: Bool?
 
     func start(
         onSamples: @escaping @Sendable ([Float]) -> Void,
@@ -95,14 +96,16 @@ private final class MockAudio: AudioCapturing, @unchecked Sendable {
         self.onSamples = onSamples
     }
 
-    func stop() {
+    func stop(flush: Bool) {
         stopCount += 1
+        lastStopFlush = flush
         onSamples = nil
     }
 }
 
 private final class MockHotkey: HotkeyMonitoring, @unchecked Sendable {
     var startCount = 0
+    var resetCount = 0
     var isRecording: (@Sendable () -> Bool)?
     var onStart: (@Sendable () -> Void)?
     var onEnd: (@Sendable () -> Void)?
@@ -124,6 +127,10 @@ private final class MockHotkey: HotkeyMonitoring, @unchecked Sendable {
     }
 
     func updateTrigger(_ trigger: HotkeyTrigger) {}
+
+    func reset() {
+        resetCount += 1
+    }
 
     func stop() {
         isRecording = nil
@@ -163,6 +170,7 @@ func dictationControllerTests() -> [TestCase] {
                     inserter: inserter,
                     outputMuter: MockMuter(),
                     modelsDirectory: URL(fileURLWithPath: "/tmp"),
+                    canRecord: { true },
                     now: { timeBox.get() }
                 )
             }
@@ -204,6 +212,7 @@ func dictationControllerTests() -> [TestCase] {
                     inserter: inserter,
                     outputMuter: MockMuter(),
                     modelsDirectory: URL(fileURLWithPath: "/tmp"),
+                    canRecord: { true },
                     now: { timeBox.get() }
                 )
             }
@@ -243,6 +252,7 @@ func dictationControllerTests() -> [TestCase] {
                     inserter: inserter,
                     outputMuter: MockMuter(),
                     modelsDirectory: URL(fileURLWithPath: "/tmp"),
+                    canRecord: { true },
                     now: { timeBox.get() }
                 )
             }
@@ -299,6 +309,7 @@ func dictationControllerTests() -> [TestCase] {
                     inserter: inserter,
                     outputMuter: muter,
                     modelsDirectory: URL(fileURLWithPath: "/tmp"),
+                    canRecord: { true },
                     now: { timeBox.get() }
                 )
             }
@@ -357,7 +368,8 @@ func dictationControllerTests() -> [TestCase] {
                     audio: audio,
                     hotkey: hotkey,
                     inserter: inserter,
-                    outputMuter: muter
+                    outputMuter: muter,
+                    canRecord: { true }
                 )
             }
 
@@ -370,6 +382,75 @@ func dictationControllerTests() -> [TestCase] {
             let started = await MainActor.run { controller.startHotkeyMonitor() }
             try expectEqual(started, true)
             try expectEqual(hotkey.startCount, 1)
+        },
+        TestCase(name: "DictationControllerTests.missingMicPermissionBlocksRecordingAndMute") {
+            let asr = MockASR()
+            let audio = MockAudio()
+            let hotkey = MockHotkey()
+            let inserter = await MainActor.run { MockInserter() }
+            let muter = MockMuter()
+            let missingFlag = LockedTime(0)
+
+            let controller = await MainActor.run {
+                let c = DictationController(
+                    asr: asr,
+                    audio: audio,
+                    hotkey: hotkey,
+                    inserter: inserter,
+                    outputMuter: muter,
+                    canRecord: { false }
+                )
+                c.onMissingMicrophonePermission = { missingFlag.set(1) }
+                return c
+            }
+
+            await MainActor.run { controller.start() }
+            try await waitUntil { controller.state == .ready }
+
+            hotkey.onStart?()
+            try await waitUntil { missingFlag.get() == 1 }
+
+            let state = await MainActor.run { controller.state }
+            try expectEqual(state, .ready)
+            try expectEqual(audio.startCount, 0)
+            try expectEqual(muter.muteCount, 0)
+            try expectEqual(hotkey.resetCount, 1)
+        },
+        TestCase(name: "DictationControllerTests.cancelActiveSessionRestoresMuteWithoutFlushingAudio") {
+            let asr = MockASR()
+            let audio = MockAudio()
+            let hotkey = MockHotkey()
+            let inserter = await MainActor.run { MockInserter() }
+            let muter = MockMuter()
+            let timeBox = LockedTime(50.0)
+
+            let controller = await MainActor.run {
+                DictationController(
+                    asr: asr,
+                    audio: audio,
+                    hotkey: hotkey,
+                    inserter: inserter,
+                    outputMuter: muter,
+                    canRecord: { true },
+                    now: { timeBox.get() }
+                )
+            }
+
+            await MainActor.run { controller.start() }
+            try await waitUntil { controller.state == .ready }
+
+            hotkey.onStart?()
+            try await waitUntil {
+                if case .recording = controller.state { return true }
+                return false
+            }
+            try expectEqual(muter.muteCount, 1)
+
+            await MainActor.run { controller.cancelActiveSession() }
+            try await waitUntil { controller.state == .ready }
+            try expectEqual(muter.restoreCount, 1)
+            try expectEqual(audio.lastStopFlush, false)
+            try expectEqual(hotkey.resetCount, 1)
         }
     ]
 }

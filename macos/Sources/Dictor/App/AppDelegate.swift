@@ -4,20 +4,15 @@ import Sparkle
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    private static let muteKey = "muteWhileRecording"
-    private static let languageKey = "dictorLanguage"
-    private static let triggerKey = "hotkeyTrigger"
-    private static let appLanguageKey = "appLanguage"
-    private static let buildFingerprintKey = "lastLaunchedBuildFingerprint"
-
+    private let settings = SettingsStore()
     private let controller = DictationController()
-    private var appLanguage: AppLanguagePreference = .auto
     private var l10n: L10n = L10n.resolved(preference: .auto)
     private var updaterController: SPUStandardUpdaterController?
     private var menuBar: MenuBarController?
     private var hud: RecordingHUD?
     private var onboarding: OnboardingWindowController?
     private var permissionTimer: Timer?
+    private var workspaceObservers: [NSObjectProtocol] = []
     private var didPromptAccessibilityThisSession = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -29,12 +24,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             )
         }
 
-        let defaults = UserDefaults.standard
-        let muteEnabled = defaults.object(forKey: Self.muteKey) as? Bool ?? true
-        let language = defaults.string(forKey: Self.languageKey).flatMap(DictorLanguage.init) ?? DictorLanguage.defaultForSystem()
-        let trigger = defaults.string(forKey: Self.triggerKey).flatMap(HotkeyTrigger.init) ?? .rightCommand
-        let savedAppLang = defaults.string(forKey: Self.appLanguageKey).flatMap(AppLanguagePreference.init) ?? .auto
-        self.appLanguage = savedAppLang
+        let muteEnabled = settings.muteWhileRecording
+        let language = settings.dictationLanguage
+        let trigger = settings.hotkeyTrigger
+        let savedAppLang = settings.appLanguage
         self.l10n = L10n.resolved(preference: savedAppLang)
 
         controller.muteWhileRecording = muteEnabled
@@ -61,24 +54,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             language: language,
             trigger: trigger,
             muteWhileRecording: muteEnabled,
+            onMenuWillOpen: { [weak self] in
+                self?.handleMenuWillOpen()
+            },
             onOpenOnboarding: { [weak self] in
                 self?.refreshPermissionsUI(showOnboardingIfMissing: true)
             },
             onReload: { [weak self] in self?.controller.reloadModels() },
             onSelectLanguage: { [weak self] lang in
-                UserDefaults.standard.set(lang.rawValue, forKey: Self.languageKey)
+                self?.settings.dictationLanguage = lang
                 self?.controller.language = lang
                 self?.refreshPermissionsUI(showOnboardingIfMissing: false)
             },
             onSelectTrigger: { [weak self] newTrigger in
-                UserDefaults.standard.set(newTrigger.rawValue, forKey: Self.triggerKey)
+                self?.settings.hotkeyTrigger = newTrigger
                 self?.controller.hotkeyTrigger = newTrigger
                 self?.refreshPermissionsUI(showOnboardingIfMissing: false)
             },
             onSelectAppLanguage: { [weak self] pref in
                 guard let self else { return }
-                UserDefaults.standard.set(pref.rawValue, forKey: Self.appLanguageKey)
-                self.appLanguage = pref
+                self.settings.appLanguage = pref
                 let updated = L10n.resolved(preference: pref)
                 self.l10n = updated
                 self.menuBar?.apply(l10n: updated, appLanguage: pref)
@@ -86,7 +81,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 self.refreshPermissionsUI(showOnboardingIfMissing: false)
             },
             onToggleMuteWhileRecording: { [weak self] enabled in
-                UserDefaults.standard.set(enabled, forKey: Self.muteKey)
+                self?.settings.muteWhileRecording = enabled
                 self?.controller.muteWhileRecording = enabled
             },
             onCheckForUpdates: { [weak self] in
@@ -105,8 +100,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         controller.onAudioLevel = { [weak self] level in
             self?.hud?.updateLevel(level)
         }
+        controller.onMissingMicrophonePermission = { [weak self] in
+            self?.refreshPermissionsUI(showOnboardingIfMissing: true)
+            self?.startPermissionPolling()
+        }
 
-        resetStaleTCCIfUpdated(defaults: defaults)
+        installWorkspaceLifecycleObservers()
+        resetStaleTCCIfUpdated()
 
         let setupState = Permissions.currentSetupState()
         controller.start(startHotkey: setupState.hasAccessibility)
@@ -120,32 +120,55 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillTerminate(_ notification: Notification) {
         permissionTimer?.invalidate()
         permissionTimer = nil
+        let center = NSWorkspace.shared.notificationCenter
+        for obs in workspaceObservers {
+            center.removeObserver(obs)
+        }
+        workspaceObservers.removeAll()
         controller.stop()
     }
 
-    private func resetStaleTCCIfUpdated(defaults: UserDefaults) {
+    private func installWorkspaceLifecycleObservers() {
+        let center = NSWorkspace.shared.notificationCenter
+        let names: [Notification.Name] = [
+            NSWorkspace.willSleepNotification,
+            NSWorkspace.screensDidSleepNotification,
+            NSWorkspace.sessionDidResignActiveNotification
+        ]
+        for name in names {
+            let obs = center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                Task { @MainActor [weak self] in
+                    self?.controller.cancelActiveSession()
+                }
+            }
+            workspaceObservers.append(obs)
+        }
+    }
+
+    private func handleMenuWillOpen() {
+        let setupState = Permissions.currentSetupState()
+        refreshPermissionsUI(showOnboardingIfMissing: false)
+        if !setupState.isComplete || !controller.hotkeyActive {
+            startPermissionPolling()
+        }
+    }
+
+    private func resetStaleTCCIfUpdated() {
         guard Bundle.main.bundleURL.pathExtension == "app",
               let bundleID = Bundle.main.bundleIdentifier, !bundleID.isEmpty else {
             return
         }
 
-        let previousFingerprint = defaults.string(forKey: Self.buildFingerprintKey)
-        let hasPriorLaunch =
-            defaults.object(forKey: Self.languageKey) != nil
-            || defaults.object(forKey: Self.triggerKey) != nil
-            || defaults.object(forKey: Self.muteKey) != nil
-            || defaults.object(forKey: "SUHasLaunchedBefore") != nil
         let currentFingerprint = Permissions.currentBuildFingerprint()
-
         let decision = Permissions.decideStaleTCCReset(
-            previousFingerprint: previousFingerprint,
-            hasPriorAppLaunch: hasPriorLaunch,
+            previousFingerprint: settings.lastLaunchedBuildFingerprint,
+            hasPriorAppLaunch: settings.hasPriorAppLaunch,
             currentFingerprint: currentFingerprint,
             hasAccessibility: Permissions.isAccessibilityTrusted(prompt: false),
             microphoneStatus: Permissions.microphoneStatus()
         )
 
-        defaults.set(currentFingerprint, forKey: Self.buildFingerprintKey)
+        settings.lastLaunchedBuildFingerprint = currentFingerprint
 
         if decision.resetAccessibility {
             Permissions.resetTCC(service: "Accessibility", bundleIdentifier: bundleID)
@@ -195,7 +218,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func startPermissionPolling() {
-        permissionTimer?.invalidate()
+        if permissionTimer != nil { return }
         permissionTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
             Task { @MainActor [weak self] in
                 guard let self else { return }

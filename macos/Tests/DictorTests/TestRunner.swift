@@ -57,6 +57,7 @@ struct DictorTestMain {
         allTests.append(contentsOf: outputMuterTests())
         allTests.append(contentsOf: localizationTests())
         allTests.append(contentsOf: permissionsTests())
+        allTests.append(contentsOf: settingsStoreTests())
 
         let selected = filter.map { f in allTests.filter { $0.name.localizedCaseInsensitiveContains(f) } } ?? allTests
         if selected.isEmpty {

@@ -61,6 +61,11 @@ public struct HotkeyClassifier: Sendable {
         }
     }
 
+    public mutating func reset() {
+        isActive = false
+        cancelledWhileHeld = false
+    }
+
     public mutating func handleKeyDown(keyCode: UInt16, isActivelyRecording: Bool = true) -> HotkeyAction {
         guard isActive else { return .none }
         isActive = false
@@ -82,6 +87,7 @@ public protocol HotkeyMonitoring: Sendable {
         onCancel: @escaping @Sendable () -> Void
     ) -> Bool
     func updateTrigger(_ trigger: HotkeyTrigger)
+    func reset()
     func stop()
 }
 
@@ -157,6 +163,12 @@ public final class CGEventHotkeyMonitor: HotkeyMonitoring, @unchecked Sendable {
         lock.unlock()
     }
 
+    public func reset() {
+        lock.lock()
+        classifier.reset()
+        lock.unlock()
+    }
+
     public func stop() {
         lock.lock()
         let tap = eventTap
@@ -182,9 +194,15 @@ public final class CGEventHotkeyMonitor: HotkeyMonitoring, @unchecked Sendable {
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
             lock.lock()
             let tap = eventTap
+            let wasRecording = isRecordingPredicate?() ?? false
+            classifier.reset()
+            let cancelCb = onCancel
             lock.unlock()
             if let tap {
                 CGEvent.tapEnable(tap: tap, enable: true)
+            }
+            if wasRecording {
+                cancelCb?()
             }
             return Unmanaged.passUnretained(event)
         }

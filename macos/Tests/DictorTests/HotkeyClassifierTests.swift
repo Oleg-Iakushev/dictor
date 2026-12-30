@@ -35,6 +35,14 @@ func hotkeyClassifierTests() -> [TestCase] {
             try expectEqual(c.handleFlagsChanged(rawFlags: 0x10), .startRecording)
             try expectEqual(c.handleKeyDown(keyCode: 8), .cancelAndPassThrough)
             try expectEqual(c.handleFlagsChanged(rawFlags: 0x00), .none)
+        },
+        TestCase(name: "HotkeyClassifierTests.resetClearsStuckActiveState") {
+            var c = HotkeyClassifier(trigger: .rightCommand)
+            try expectEqual(c.handleFlagsChanged(rawFlags: 0x10), .startRecording)
+            c.reset()
+            // After reset (e.g., sleep or tapDisabledByTimeout), next press starts cleanly
+            try expectEqual(c.handleFlagsChanged(rawFlags: 0x10), .startRecording)
+            try expectEqual(c.handleFlagsChanged(rawFlags: 0x00), .stopRecording)
         }
     ]
 }

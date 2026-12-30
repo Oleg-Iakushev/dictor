@@ -1,16 +1,22 @@
 import Foundation
 
+public enum DictorError: Equatable, Sendable {
+    case missingModelFile(String)
+    case modelLoadFailed(String)
+    case unexpected(String)
+}
+
 public enum DictationState: Equatable, Sendable {
     case loading
     case ready
     case recording(sessionID: UUID, startedAt: TimeInterval)
     case finalizing(sessionID: UUID)
-    case error(String)
+    case error(DictorError)
 }
 
 public enum DictationEvent: Equatable, Sendable {
     case modelsLoaded
-    case modelsFailed(String)
+    case modelsFailed(DictorError)
     case pressStarted(now: TimeInterval, sessionID: UUID)
     case pressReleased(now: TimeInterval)
     case cancelled
@@ -39,8 +45,8 @@ public enum DictationReducer {
         case (.loading, .modelsLoaded):
             return (.ready, [])
 
-        case (.loading, .modelsFailed(let message)):
-            return (.error(message), [])
+        case (.loading, .modelsFailed(let error)):
+            return (.error(error), [])
 
         case (.error, .reloadRequested):
             return (.loading, [.loadModels])

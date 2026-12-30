@@ -8,8 +8,8 @@ func dictationStateTests() -> [TestCase] {
             try expectEqual(s1, .ready)
             try expectEqual(e1, [])
 
-            let (s2, e2) = DictationReducer.reduce(state: .loading, event: .modelsFailed("no file"))
-            try expectEqual(s2, .error("no file"))
+            let (s2, e2) = DictationReducer.reduce(state: .loading, event: .modelsFailed(.missingModelFile("en-ru-uk.tzf")))
+            try expectEqual(s2, .error(.missingModelFile("en-ru-uk.tzf")))
             try expectEqual(e2, [])
 
             let (s3, e3) = DictationReducer.reduce(state: s2, event: .reloadRequested)

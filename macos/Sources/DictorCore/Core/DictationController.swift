@@ -27,6 +27,7 @@ public final class DictationController {
 
     public var onStateChange: ((DictationState) -> Void)?
     public var onAudioLevel: ((Float) -> Void)?
+    public var onMissingMicrophonePermission: (() -> Void)?
     public var language: DictorLanguage = .ru
     public var muteWhileRecording: Bool = true
     public var hotkeyTrigger: HotkeyTrigger = .rightCommand {
@@ -45,6 +46,7 @@ public final class DictationController {
     private let inserter: TextInserting
     private let outputMuter: AudioOutputMuting
     private let modelsDirectory: URL
+    private let canRecord: @Sendable () -> Bool
     private let now: @Sendable () -> TimeInterval
 
     public init(
@@ -54,6 +56,7 @@ public final class DictationController {
         inserter: TextInserting? = nil,
         outputMuter: AudioOutputMuting = CoreAudioOutputMuter(),
         modelsDirectory: URL = ModelLocator.resolveModelsDirectory(),
+        canRecord: @escaping @Sendable () -> Bool = { Permissions.currentSetupState().hasMicrophone },
         now: @escaping @Sendable () -> TimeInterval = { CFAbsoluteTimeGetCurrent() }
     ) {
         self.asr = asr
@@ -62,6 +65,7 @@ public final class DictationController {
         self.inserter = inserter ?? PasteboardTextInserter()
         self.outputMuter = outputMuter
         self.modelsDirectory = modelsDirectory
+        self.canRecord = canRecord
         self.now = now
     }
 
@@ -82,6 +86,11 @@ public final class DictationController {
             onPressStart: { [weak self] in
                 Task { @MainActor [weak self] in
                     guard let self else { return }
+                    guard self.canRecord() else {
+                        self.hotkey.reset()
+                        self.onMissingMicrophonePermission?()
+                        return
+                    }
                     self.dispatch(.pressStarted(now: self.now(), sessionID: UUID()))
                 }
             },
@@ -101,6 +110,11 @@ public final class DictationController {
         return ok
     }
 
+    public func cancelActiveSession() {
+        hotkey.reset()
+        dispatch(.cancelled)
+    }
+
     public func stop() {
         hotkey.stop()
         hotkeyActive = false
@@ -109,7 +123,7 @@ public final class DictationController {
         } else if case .finalizing(let id) = state {
             asr.cancelSession(sessionID: id)
         }
-        audio.stop()
+        audio.stop(flush: false)
         outputMuter.restore()
     }
 
@@ -157,7 +171,7 @@ public final class DictationController {
             }
 
         case .stopCaptureAndFinishSession(let sessionID):
-            audio.stop()
+            audio.stop(flush: true)
             outputMuter.restore()
             Task { @MainActor [weak self, asr] in
                 let text = await asr.finishSession(sessionID: sessionID)
@@ -165,7 +179,7 @@ public final class DictationController {
             }
 
         case .cancelCaptureAndSession(let sessionID):
-            audio.stop()
+            audio.stop(flush: false)
             outputMuter.restore()
             asr.cancelSession(sessionID: sessionID)
 
@@ -180,9 +194,21 @@ public final class DictationController {
             do {
                 try await asr.loadModels(from: dir)
                 self?.dispatch(.modelsLoaded)
+            } catch let asrErr as ASRError {
+                Self.logger.error("Failed to load models: \(asrErr.localizedDescription, privacy: .public)")
+                switch asrErr {
+                case .missingRequiredFile(let name):
+                    self?.dispatch(.modelsFailed(.missingModelFile(name)))
+                case .loadFailed(let reason):
+                    self?.dispatch(.modelsFailed(.modelLoadFailed(reason)))
+                case .sessionFailed(let reason):
+                    self?.dispatch(.modelsFailed(.unexpected(reason)))
+                case .notLoaded:
+                    self?.dispatch(.modelsFailed(.unexpected("not loaded")))
+                }
             } catch {
                 Self.logger.error("Failed to load models: \(error.localizedDescription, privacy: .public)")
-                self?.dispatch(.modelsFailed(error.localizedDescription))
+                self?.dispatch(.modelsFailed(.unexpected(error.localizedDescription)))
             }
         }
     }

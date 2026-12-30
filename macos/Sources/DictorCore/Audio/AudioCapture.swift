@@ -50,7 +50,7 @@ public protocol AudioCapturing: Sendable {
         onLevel: @escaping @Sendable (Float) -> Void,
         onInterrupted: @escaping @Sendable () -> Void
     ) throws
-    func stop()
+    func stop(flush: Bool)
 }
 
 public final class AVAudioCapture: AudioCapturing, @unchecked Sendable {
@@ -71,7 +71,7 @@ public final class AVAudioCapture: AudioCapturing, @unchecked Sendable {
     public init() {}
 
     deinit {
-        stop()
+        stop(flush: false)
     }
 
     public func start(
@@ -79,7 +79,7 @@ public final class AVAudioCapture: AudioCapturing, @unchecked Sendable {
         onLevel: @escaping @Sendable (Float) -> Void,
         onInterrupted: @escaping @Sendable () -> Void
     ) throws {
-        stop()
+        stop(flush: false)
 
         let newEngine = AVAudioEngine()
         let inputNode = newEngine.inputNode
@@ -114,7 +114,7 @@ public final class AVAudioCapture: AudioCapturing, @unchecked Sendable {
             object: newEngine,
             queue: nil
         ) { [weak self] _ in
-            self?.stop()
+            self?.stop(flush: false)
             onInterrupted()
         }
         lock.unlock()
@@ -126,12 +126,12 @@ public final class AVAudioCapture: AudioCapturing, @unchecked Sendable {
         do {
             try newEngine.start()
         } catch {
-            stop()
+            stop(flush: false)
             throw error
         }
     }
 
-    public func stop() {
+    public func stop(flush: Bool) {
         var observerToRemove: NSObjectProtocol?
         var engineToStop: AVAudioEngine?
         var remaining: [Float] = []
@@ -144,11 +144,11 @@ public final class AVAudioCapture: AudioCapturing, @unchecked Sendable {
         engine = nil
         converter = nil
         targetFormat = nil
-        if !pendingSamples.isEmpty {
+        if flush && !pendingSamples.isEmpty {
             remaining = pendingSamples
-            pendingSamples.removeAll(keepingCapacity: true)
             samplesCb = onSamplesCallback
         }
+        pendingSamples.removeAll(keepingCapacity: true)
         onSamplesCallback = nil
         onLevelCallback = nil
         lock.unlock()
